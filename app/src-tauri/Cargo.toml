@@ -3,7 +3,7 @@
 
 [package]
 name = "dspd-gui"
-version = "0.3.4"
+version = "0.3.5"
 edition = "2021"
 rust-version = "1.90.0"
 authors = ["itznan"]

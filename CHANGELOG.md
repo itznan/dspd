@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-19
+### Changed
+- Upgraded the `windows` crate from `0.62` to `0.101` (`IncursSeekPenalty` check updated for `u8` Win32 `BOOLEAN`).
+- Upgraded GitHub Actions workflows to Node 24–native major versions.
+
 ## [0.3.4] - 2026-12-19
 ### Changed
 - Switched desktop bento UI to the cohesive dark instrument palette (`#09090b` backdrop, `#111114` frame, `#18181c` cavities, `#23232a` active surfaces, `#38bdf8` live data accent, `#34d399` nominal, `#f59e0b` warning, `#ef4444` critical).
