@@ -83,9 +83,9 @@ export function SustainedTab({
   const tone = tempTone(state.lastTempC)
 
   const tiles: [
-    { label: string; value: string; pill: string; tone?: 'normal' | 'warn' | 'crit'; sideBadge?: string },
-    { label: string; value: string; pill: string; tone?: 'normal' | 'warn' | 'crit'; sideBadge?: string },
-    { label: string; value: string; pill: string; tone?: 'normal' | 'warn' | 'crit'; sideBadge?: string },
+    { label: string; value: string; pill: string; tone?: 'normal' | 'nominal' | 'warn' | 'crit'; sideBadge?: string },
+    { label: string; value: string; pill: string; tone?: 'normal' | 'nominal' | 'warn' | 'crit'; sideBadge?: string },
+    { label: string; value: string; pill: string; tone?: 'normal' | 'nominal' | 'warn' | 'crit'; sideBadge?: string },
   ] = [
     {
       label: 'Burst',
@@ -96,7 +96,12 @@ export function SustainedTab({
           : '—',
       pill: 'MB/s',
       sideBadge: state.lastTempC != null ? `${state.lastTempC}°` : undefined,
-      tone: state.lastTempC != null ? tone : 'normal',
+      tone:
+        state.lastTempC != null
+          ? tone === 'normal'
+            ? 'nominal'
+            : tone
+          : 'normal',
     },
     {
       label: 'SLC Cliff',
@@ -173,51 +178,58 @@ export function SustainedTab({
           </div>
         </div>
 
-        {/* Thin dark horizontal rules */}
+        {/* Status rules */}
         <div className="mt-1 flex flex-col gap-1.5 px-1">
-          <div className="h-[5px] w-full overflow-hidden rounded-full bg-zinc-400/60">
+          <div className="h-[5px] w-full overflow-hidden rounded-full bg-[#23232a]">
             <div
               className={`h-full rounded-full transition-all duration-300 ${
-                cliffGib != null ? 'bg-amber-500' : 'bg-cavity'
+                cliffGib != null ? 'bg-[#f59e0b]' : 'bg-accent-live'
               }`}
               style={{ width: `${activeHere ? progressPct : 0}%` }}
             />
           </div>
-          <div className="flex flex-wrap items-center justify-between font-mono text-[10px] font-medium text-zinc-700 tabular-nums">
+          <div className="flex flex-wrap items-center justify-between font-mono text-[10px] font-medium text-[#9ca3af] tabular-nums">
             <span>
               REQ {preflight ? `${preflight.requiredFreeGib.toFixed(1)}G` : '—'} · FREE{' '}
-              {preflight ? `${preflight.freeGib.toFixed(1)}G` : '—'}
+              <span className={preflight && !preflight.ok ? 'text-[#f87171]' : 'text-[#f4f4f5]'}>
+                {preflight ? `${preflight.freeGib.toFixed(1)}G` : '—'}
+              </span>
             </span>
-            <span>{formatDuration(state.elapsedSecs)}</span>
+            <span className="text-[#6b7280]">{formatDuration(state.elapsedSecs)}</span>
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5 pt-1 font-mono text-[10px] text-zinc-800 tabular-nums">
-            <div className="rounded-full bg-zinc-900/10 px-3 py-1">
+          <div className="grid grid-cols-2 gap-1.5 pt-1 font-mono text-[10px] text-[#9ca3af] tabular-nums">
+            <div className="rounded-full border border-cavity-border bg-surface-dim px-3 py-1">
               PK/MN{' '}
-              {state.result
-                ? `${formatNumber(state.result.peak_speed_mb_s, 0)}/${formatNumber(state.result.min_speed_mb_s, 0)}`
-                : '—'}
+              <span className="text-[#f4f4f5]">
+                {state.result
+                  ? `${formatNumber(state.result.peak_speed_mb_s, 0)}/${formatNumber(state.result.min_speed_mb_s, 0)}`
+                  : '—'}
+              </span>
             </div>
-            <div className="rounded-full bg-zinc-900/10 px-3 py-1">
-              CV {state.result ? `${state.result.cv_percent.toFixed(1)}%` : '—'}
+            <div className="rounded-full border border-cavity-border bg-surface-dim px-3 py-1">
+              CV{' '}
+              <span className="text-[#f4f4f5]">
+                {state.result ? `${state.result.cv_percent.toFixed(1)}%` : '—'}
+              </span>
             </div>
           </div>
 
           {preflight?.errors.map((err, i) => (
             <div
               key={`e-${i}`}
-              className="flex items-start gap-1.5 rounded-2xl bg-red-600/15 px-3 py-1.5 text-[11px] font-medium text-red-900"
+              className="flex items-start gap-1.5 rounded-2xl border border-[#ef4444]/35 bg-[#ef4444]/14 px-3 py-1.5 text-[11px] font-medium text-[#f87171]"
             >
-              <AlertOctagon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-700" />
+              <AlertOctagon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ef4444]" />
               <span>{err}</span>
             </div>
           ))}
           {preflight?.warnings.map((warn, i) => (
             <div
               key={`w-${i}`}
-              className="flex items-start gap-1.5 rounded-2xl bg-amber-500/25 px-3 py-1.5 text-[11px] font-medium text-amber-950"
+              className="flex items-start gap-1.5 rounded-2xl border border-[#f59e0b]/35 bg-[#f59e0b]/14 px-3 py-1.5 text-[11px] font-medium text-[#fbbf24]"
             >
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-800" />
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#f59e0b]" />
               <span>{warn}</span>
             </div>
           ))}
@@ -232,10 +244,10 @@ export function SustainedTab({
               type="button"
               disabled={running}
               onClick={() => onChange({ sustainedSize: p })}
-              className={`h-7 rounded-full px-3 font-mono text-[10px] font-semibold transition-colors cursor-pointer disabled:opacity-45 ${
+              className={`h-7 rounded-full border px-3 font-mono text-[10px] font-semibold transition-colors cursor-pointer disabled:opacity-45 ${
                 (config.sustainedSize ?? '50') === p
-                  ? 'bg-cavity text-zinc-50'
-                  : 'bg-zinc-900/15 text-zinc-800 hover:bg-zinc-900/25'
+                  ? 'border-cavity-raised-border bg-cavity-raised text-[#f4f4f5]'
+                  : 'border-cavity-raised-border/70 bg-surface-dim text-[#9ca3af] hover:bg-surface-dim-hover hover:text-[#f4f4f5]'
               }`}
             >
               {p}G
@@ -247,7 +259,7 @@ export function SustainedTab({
           <button
             type="button"
             onClick={onCancel}
-            className="flex h-10 w-full items-center justify-center gap-2 rounded-full bg-red-600 px-5 text-xs font-semibold text-white transition-colors hover:bg-red-500 cursor-pointer"
+            className="flex h-10 w-full items-center justify-center gap-2 rounded-full border border-[#ef4444]/40 bg-[#ef4444]/14 px-5 text-xs font-semibold text-[#f87171] transition-colors hover:bg-[#ef4444]/24 cursor-pointer"
           >
             <Square className="h-3.5 w-3.5 fill-current" />
             Stop Sustained Write
@@ -257,7 +269,7 @@ export function SustainedTab({
             type="button"
             disabled={!canStart}
             onClick={onStart}
-            className="flex h-10 w-full items-center justify-center gap-2 rounded-full bg-cavity px-5 text-xs font-semibold text-zinc-50 transition-colors hover:bg-zinc-800 disabled:opacity-40 cursor-pointer"
+            className="flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[#f4f4f5] px-5 text-xs font-semibold text-[#09090b] transition-colors hover:bg-white disabled:opacity-35 cursor-pointer"
           >
             <Play className="h-3.5 w-3.5 fill-current" />
             Start Sustained Write
@@ -290,11 +302,11 @@ export function SustainedTab({
 
       <Progress
         value={progressPct}
-        className="shrink-0 bg-zinc-800"
-        indicatorClassName={cliffGib != null ? 'bg-amber-400' : 'bg-zinc-100'}
+        className="shrink-0"
+        indicatorClassName={cliffGib != null ? 'bg-[#f59e0b]' : 'bg-accent-live'}
       />
 
-      <div className="relative flex-1 min-h-[240px] w-full rounded-[16px] bg-zinc-900/60 p-3">
+      <div className="relative flex-1 min-h-[240px] w-full rounded-[16px] border border-cavity-border bg-surface-dim p-3">
         {chartData.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
             {state.status === 'idle' ? (
@@ -302,7 +314,7 @@ export function SustainedTab({
                 <span className="cavity-pill px-3 py-1 font-mono text-[10px] font-semibold uppercase">
                   1 MiB SEQ · QD8
                 </span>
-                <p className="max-w-xs text-xs text-zinc-400">
+                <p className="max-w-xs text-xs text-[#9ca3af]">
                   Run a sustained write test to map pseudo-SLC cache exhaustion
                   and steady-state TLC/QLC speed.
                 </p>
@@ -324,12 +336,12 @@ export function SustainedTab({
             >
               <defs>
                 <linearGradient id="susFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#e4e4e7" stopOpacity={0.28} />
-                  <stop offset="95%" stopColor="#e4e4e7" stopOpacity={0} />
+                  <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.25} />
+                  <stop offset="95%" stopColor="#38bdf8" stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid
-                stroke="#2e2e33"
+                stroke="#24242b"
                 strokeDasharray="3 3"
                 vertical={false}
               />
@@ -351,9 +363,10 @@ export function SustainedTab({
               />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: '#141416',
-                  border: '1px solid #3f3f46',
+                  backgroundColor: '#18181c',
+                  border: '1px solid #383844',
                   borderRadius: 12,
+                  color: '#f4f4f5',
                   fontFamily: 'Geist Mono',
                   fontSize: 11,
                 }}
@@ -372,7 +385,7 @@ export function SustainedTab({
                   strokeDasharray="4 4"
                   label={{
                     value: 'SLC CLIFF',
-                    fill: '#f59e0b',
+                    fill: '#fbbf24',
                     fontSize: 10,
                     fontFamily: 'Geist Mono',
                     position: 'insideTopRight',
@@ -382,7 +395,7 @@ export function SustainedTab({
               <Area
                 type="monotone"
                 dataKey="mbS"
-                stroke="#e4e4e7"
+                stroke="#38bdf8"
                 strokeWidth={2}
                 fill="url(#susFill)"
                 isAnimationActive={false}
@@ -395,24 +408,24 @@ export function SustainedTab({
       {(state.error || state.warnings.length > 0 || state.notes.length > 0) && (
         <div className="flex max-h-24 shrink-0 flex-col gap-1 overflow-y-auto">
           {state.error && (
-            <div className="flex items-center gap-2 rounded-full border border-red-500/40 bg-red-500/15 px-3 py-1 text-[11px] text-red-300">
-              <AlertTriangle className="h-3 w-3 shrink-0 text-red-400" />
+            <div className="flex items-center gap-2 rounded-full border border-[#ef4444]/35 bg-[#ef4444]/14 px-3 py-1 text-[11px] text-[#f87171]">
+              <AlertTriangle className="h-3 w-3 shrink-0 text-[#ef4444]" />
               <span className="truncate">{state.error}</span>
             </div>
           )}
           {state.warnings.map((w, i) => (
             <div
               key={`w-${i}`}
-              className="flex items-center gap-2 rounded-full border border-amber-500/40 bg-amber-500/15 px-3 py-1 text-[11px] text-amber-200"
+              className="flex items-center gap-2 rounded-full border border-[#f59e0b]/35 bg-[#f59e0b]/14 px-3 py-1 text-[11px] text-[#fbbf24]"
             >
-              <AlertTriangle className="h-3 w-3 shrink-0 text-amber-400" />
+              <AlertTriangle className="h-3 w-3 shrink-0 text-[#f59e0b]" />
               <span className="truncate">{w}</span>
             </div>
           ))}
           {state.notes.map((n, i) => (
             <div
               key={`n-${i}`}
-              className="rounded-full bg-cavity-raised px-3 py-1 font-mono text-[11px] text-zinc-300"
+              className="rounded-full border border-cavity-raised-border bg-cavity-raised px-3 py-1 font-mono text-[11px] text-[#9ca3af]"
             >
               {n}
             </div>

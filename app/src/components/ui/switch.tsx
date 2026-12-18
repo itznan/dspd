@@ -17,13 +17,13 @@ export const Switch = React.forwardRef<
         onCheckedChange?.(val)
       }}
       className={cn(
-        't-toggle peer inline-flex h-4 w-7 shrink-0 cursor-pointer items-center rounded-full border border-zinc-700 bg-zinc-900 px-px focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-zinc-200 data-[state=checked]:bg-zinc-200',
+        't-toggle peer inline-flex h-4 w-7 shrink-0 cursor-pointer items-center rounded-full border border-cavity-raised-border bg-surface-dim px-px focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent-live disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-accent-live data-[state=checked]:bg-accent-live',
         init && 'is-init',
         className,
       )}
       {...props}
     >
-      <SwitchPrimitive.Thumb className="t-toggle-thumb pointer-events-none block h-3 w-3 rounded-full bg-zinc-400 data-[state=checked]:bg-zinc-950" />
+      <SwitchPrimitive.Thumb className="t-toggle-thumb pointer-events-none block h-3 w-3 rounded-full bg-[#9ca3af] data-[state=checked]:bg-[#09090b]" />
     </SwitchPrimitive.Root>
   )
 })

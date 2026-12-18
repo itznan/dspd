@@ -83,16 +83,21 @@ export function BenchmarkTab({
   const tone = tempTone(state.lastTempC)
 
   const tiles: [
-    { label: string; value: string; pill: string; tone?: 'normal' | 'warn' | 'crit'; sideBadge?: string },
-    { label: string; value: string; pill: string; tone?: 'normal' | 'warn' | 'crit'; sideBadge?: string },
-    { label: string; value: string; pill: string; tone?: 'normal' | 'warn' | 'crit'; sideBadge?: string },
+    { label: string; value: string; pill: string; tone?: 'normal' | 'nominal' | 'warn' | 'crit'; sideBadge?: string },
+    { label: string; value: string; pill: string; tone?: 'normal' | 'nominal' | 'warn' | 'crit'; sideBadge?: string },
+    { label: string; value: string; pill: string; tone?: 'normal' | 'nominal' | 'warn' | 'crit'; sideBadge?: string },
   ] = [
     {
       label: 'Throughput',
       value: latest ? formatNumber(latest.mbS, 0) : '—',
       pill: 'MB/s',
       sideBadge: state.lastTempC != null ? `${state.lastTempC}°` : undefined,
-      tone: state.lastTempC != null ? tone : 'normal',
+      tone:
+        state.lastTempC != null
+          ? tone === 'normal'
+            ? 'nominal'
+            : tone
+          : 'normal',
     },
     {
       label: 'IOPS',
@@ -288,7 +293,7 @@ export function BenchmarkTab({
                 })
               }
             />
-            <div className="flex h-9 items-center justify-center gap-1.5 rounded-full bg-cavity px-2.5">
+            <div className="flex h-9 items-center justify-center gap-1.5 rounded-full border border-cavity-border bg-surface-dim px-2.5">
               <Switch
                 id="customRand"
                 disabled={running}
@@ -297,7 +302,7 @@ export function BenchmarkTab({
                   onChange({ custom: { ...config.custom!, random: checked } })
                 }
               />
-              <span className="font-mono text-[10px] text-zinc-300">RND</span>
+              <span className="font-mono text-[10px] text-[#9ca3af]">RND</span>
             </div>
           </div>
         )}
@@ -317,12 +322,12 @@ export function BenchmarkTab({
           />
         </div>
 
-        {/* Thin dark horizontal status rules echoing reference */}
+        {/* Status rule & preflight summary */}
         <div className="mt-1 flex flex-col gap-1.5 px-1">
-          <div className="h-[5px] w-full overflow-hidden rounded-full bg-zinc-400/60">
+          <div className="h-[5px] w-full overflow-hidden rounded-full bg-[#23232a]">
             <div
               className={`h-full rounded-full transition-all duration-300 ${
-                preflight && !preflight.ok ? 'bg-red-500' : 'bg-cavity'
+                preflight && !preflight.ok ? 'bg-[#ef4444]' : 'bg-accent-live'
               }`}
               style={{
                 width: activeHere
@@ -333,12 +338,12 @@ export function BenchmarkTab({
               }}
             />
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] font-medium text-zinc-700 tabular-nums">
+          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] font-medium text-[#9ca3af] tabular-nums">
             <span>
               EST {preflight ? `${preflight.estimatedWriteGib.toFixed(1)}G` : '—'} · REQ{' '}
               {preflight ? `${preflight.requiredFreeGib.toFixed(1)}G` : '—'}
             </span>
-            <span className={preflight && !preflight.ok ? 'text-red-700' : ''}>
+            <span className={preflight && !preflight.ok ? 'text-[#f87171]' : 'text-[#f4f4f5]'}>
               FREE {preflight ? `${preflight.freeGib.toFixed(1)}G` : '—'}
             </span>
           </div>
@@ -346,25 +351,25 @@ export function BenchmarkTab({
           {preflight?.errors.map((err, i) => (
             <div
               key={`e-${i}`}
-              className="flex items-start gap-1.5 rounded-2xl bg-red-600/15 px-3 py-1.5 text-[11px] font-medium text-red-900"
+              className="flex items-start gap-1.5 rounded-2xl border border-[#ef4444]/35 bg-[#ef4444]/14 px-3 py-1.5 text-[11px] font-medium text-[#f87171]"
             >
-              <AlertOctagon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-700" />
+              <AlertOctagon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ef4444]" />
               <span>{err}</span>
             </div>
           ))}
           {preflight?.warnings.map((warn, i) => (
             <div
               key={`w-${i}`}
-              className="flex items-start gap-1.5 rounded-2xl bg-amber-500/25 px-3 py-1.5 text-[11px] font-medium text-amber-950"
+              className="flex items-start gap-1.5 rounded-2xl border border-[#f59e0b]/35 bg-[#f59e0b]/14 px-3 py-1.5 text-[11px] font-medium text-[#fbbf24]"
             >
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-800" />
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#f59e0b]" />
               <span>{warn}</span>
             </div>
           ))}
         </div>
       </div>
 
-      {/* Bottom compact pill cluster echoing the bottom-left capsules in the reference */}
+      {/* Bottom compact pill cluster + primary CTA */}
       <div className="flex flex-col gap-2 pt-1">
         <div className="flex flex-wrap gap-1.5">
           {SIZE_PRESETS.map((s) => (
@@ -373,10 +378,10 @@ export function BenchmarkTab({
               type="button"
               disabled={running}
               onClick={() => onChange({ size: s })}
-              className={`h-7 rounded-full px-3 font-mono text-[10px] font-semibold transition-colors cursor-pointer disabled:opacity-45 ${
+              className={`h-7 rounded-full border px-3 font-mono text-[10px] font-semibold transition-colors cursor-pointer disabled:opacity-45 ${
                 config.size === s
-                  ? 'bg-cavity text-zinc-50'
-                  : 'bg-zinc-900/15 text-zinc-800 hover:bg-zinc-900/25'
+                  ? 'border-cavity-raised-border bg-cavity-raised text-[#f4f4f5]'
+                  : 'border-cavity-raised-border/70 bg-surface-dim text-[#9ca3af] hover:bg-surface-dim-hover hover:text-[#f4f4f5]'
               }`}
             >
               {s.replace('iB', '')}
@@ -388,7 +393,7 @@ export function BenchmarkTab({
           <button
             type="button"
             onClick={onCancel}
-            className="flex h-10 w-full items-center justify-center gap-2 rounded-full bg-red-600 px-5 text-xs font-semibold text-white transition-colors hover:bg-red-500 cursor-pointer"
+            className="flex h-10 w-full items-center justify-center gap-2 rounded-full border border-[#ef4444]/40 bg-[#ef4444]/14 px-5 text-xs font-semibold text-[#f87171] transition-colors hover:bg-[#ef4444]/24 cursor-pointer"
           >
             <Square className="h-3.5 w-3.5 fill-current" />
             Stop Benchmark
@@ -398,7 +403,7 @@ export function BenchmarkTab({
             type="button"
             disabled={!canStart}
             onClick={onStart}
-            className="flex h-10 w-full items-center justify-center gap-2 rounded-full bg-cavity px-5 text-xs font-semibold text-zinc-50 transition-colors hover:bg-zinc-800 disabled:opacity-40 cursor-pointer"
+            className="flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[#f4f4f5] px-5 text-xs font-semibold text-[#09090b] transition-colors hover:bg-white disabled:opacity-35 cursor-pointer"
           >
             <Play className="h-3.5 w-3.5 fill-current" />
             Run Benchmark
@@ -443,16 +448,16 @@ export function BenchmarkTab({
         </div>
       </div>
 
-      <Progress value={state.progressPct} className="shrink-0 bg-zinc-800" />
+      <Progress value={state.progressPct} className="shrink-0" />
 
       {/* Chart cavity */}
-      <div className="relative flex-1 min-h-[180px] w-full rounded-[16px] bg-zinc-900/60 p-3">
+      <div className="relative flex-1 min-h-[180px] w-full rounded-[16px] border border-cavity-border bg-surface-dim p-3">
         {state.samples.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
             <span className="cavity-pill px-3 py-1 font-mono text-[10px] font-semibold uppercase">
               Ready
             </span>
-            <p className="max-w-xs text-xs text-zinc-400">
+            <p className="max-w-xs text-xs text-[#9ca3af]">
               Pick a profile on the left and press Run Benchmark to stream live
               I/O throughput and latency.
             </p>
@@ -465,12 +470,12 @@ export function BenchmarkTab({
             >
               <defs>
                 <linearGradient id="bwFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#e4e4e7" stopOpacity={0.28} />
-                  <stop offset="95%" stopColor="#e4e4e7" stopOpacity={0} />
+                  <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.25} />
+                  <stop offset="95%" stopColor="#38bdf8" stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid
-                stroke="#2e2e33"
+                stroke="#24242b"
                 strokeDasharray="3 3"
                 vertical={false}
               />
@@ -490,9 +495,10 @@ export function BenchmarkTab({
               />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: '#141416',
-                  border: '1px solid #3f3f46',
+                  backgroundColor: '#18181c',
+                  border: '1px solid #383844',
                   borderRadius: 12,
+                  color: '#f4f4f5',
                   fontFamily: 'Geist Mono',
                   fontSize: 11,
                 }}
@@ -505,7 +511,7 @@ export function BenchmarkTab({
               <Area
                 type="monotone"
                 dataKey="mbS"
-                stroke="#e4e4e7"
+                stroke="#38bdf8"
                 strokeWidth={2}
                 fill="url(#bwFill)"
                 isAnimationActive={false}
@@ -519,26 +525,26 @@ export function BenchmarkTab({
       {(state.error || state.warnings.length > 0 || state.notes.length > 0) && (
         <div className="flex max-h-20 shrink-0 flex-col gap-1 overflow-y-auto">
           {state.error && (
-            <div className="flex items-center gap-2 rounded-full border border-red-500/40 bg-red-500/15 px-3 py-1 text-[11px] text-red-300">
-              <AlertTriangle className="h-3 w-3 shrink-0 text-red-400" />
+            <div className="flex items-center gap-2 rounded-full border border-[#ef4444]/35 bg-[#ef4444]/14 px-3 py-1 text-[11px] text-[#f87171]">
+              <AlertTriangle className="h-3 w-3 shrink-0 text-[#ef4444]" />
               <span className="truncate">{state.error}</span>
             </div>
           )}
           {state.warnings.map((w, i) => (
             <div
               key={`w-${i}`}
-              className="flex items-center gap-2 rounded-full border border-amber-500/40 bg-amber-500/15 px-3 py-1 text-[11px] text-amber-200"
+              className="flex items-center gap-2 rounded-full border border-[#f59e0b]/35 bg-[#f59e0b]/14 px-3 py-1 text-[11px] text-[#fbbf24]"
             >
-              <AlertTriangle className="h-3 w-3 shrink-0 text-amber-400" />
+              <AlertTriangle className="h-3 w-3 shrink-0 text-[#f59e0b]" />
               <span className="truncate">{w}</span>
             </div>
           ))}
           {state.notes.map((n, i) => (
             <div
               key={`n-${i}`}
-              className="flex items-center gap-2 rounded-full bg-cavity-raised px-3 py-1 text-[11px] text-zinc-300"
+              className="flex items-center gap-2 rounded-full border border-cavity-raised-border bg-cavity-raised px-3 py-1 text-[11px] text-[#9ca3af]"
             >
-              <Info className="h-3 w-3 shrink-0 text-zinc-400" />
+              <Info className="h-3 w-3 shrink-0 text-[#6b7280]" />
               <span className="truncate">{n}</span>
             </div>
           ))}
@@ -546,19 +552,19 @@ export function BenchmarkTab({
       )}
 
       {/* Results table */}
-      <div className="flex max-h-[42%] shrink-0 flex-col overflow-hidden rounded-[16px] bg-zinc-900/60">
-        <div className="flex items-center justify-between border-b border-cavity-line px-3.5 py-2">
-          <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+      <div className="flex max-h-[42%] shrink-0 flex-col overflow-hidden rounded-[16px] border border-cavity-border bg-surface-dim">
+        <div className="flex items-center justify-between border-b border-cavity-border px-3.5 py-2">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-[#9ca3af]">
             Results
           </span>
-          <span className="font-mono text-[10px] text-zinc-400 tabular-nums">
+          <span className="font-mono text-[10px] text-[#6b7280] tabular-nums">
             {state.rows.length} row{state.rows.length === 1 ? '' : 's'}
           </span>
         </div>
         <div className="overflow-auto">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="border-b border-cavity-line/70 font-mono text-[10px] uppercase text-zinc-500">
+              <tr className="border-b border-cavity-border/70 font-mono text-[10px] uppercase text-[#6b7280]">
                 <th className="px-3.5 py-2 font-medium">Profile</th>
                 <th className="px-2 py-2 font-medium">Dir</th>
                 <th className="px-2 py-2 text-right font-medium">MB/s</th>
@@ -580,7 +586,7 @@ export function BenchmarkTab({
                 <tr>
                   <td
                     colSpan={hasCpu ? 10 : 8}
-                    className="px-4 py-5 text-center font-sans text-xs text-zinc-500"
+                    className="px-4 py-5 text-center font-sans text-xs text-[#6b7280]"
                   >
                     Completed stage metrics will stream in here.
                   </td>
@@ -589,38 +595,38 @@ export function BenchmarkTab({
                 state.rows.map((row, idx) => (
                   <tr
                     key={`${row.profile}-${row.direction}-${idx}`}
-                    className="border-b border-cavity-line/40 last:border-0 hover:bg-white/[0.03]"
+                    className="border-b border-cavity-border/50 last:border-0 hover:bg-surface-dim-hover"
                   >
-                    <td className="px-3.5 py-1.5 text-zinc-100">{row.profile}</td>
+                    <td className="px-3.5 py-1.5 text-[#f4f4f5]">{row.profile}</td>
                     <td className="px-2 py-1.5">
                       <Badge variant="outline">{row.direction}</Badge>
                     </td>
-                    <td className="px-2 py-1.5 text-right font-semibold text-zinc-50">
+                    <td className="px-2 py-1.5 text-right font-semibold text-[#f4f4f5]">
                       {formatNumber(row.mb_s, 1)}
                     </td>
-                    <td className="px-2 py-1.5 text-right text-zinc-300">
+                    <td className="px-2 py-1.5 text-right text-[#9ca3af]">
                       {formatNumber(row.iops, 0)}
                     </td>
-                    <td className="px-2 py-1.5 text-right text-zinc-300">
+                    <td className="px-2 py-1.5 text-right text-[#9ca3af]">
                       {formatLatencyUs(row.avg_lat_us)}
                     </td>
-                    <td className="px-2 py-1.5 text-right text-zinc-400">
+                    <td className="px-2 py-1.5 text-right text-[#6b7280]">
                       {formatLatencyUs(row.p50_lat_us)}
                     </td>
-                    <td className="px-2 py-1.5 text-right text-zinc-400">
+                    <td className="px-2 py-1.5 text-right text-[#6b7280]">
                       {formatLatencyUs(row.p99_lat_us)}
                     </td>
-                    <td className="px-3.5 py-1.5 text-right text-zinc-400">
+                    <td className="px-3.5 py-1.5 text-right text-[#6b7280]">
                       {formatLatencyUs(row.p999_lat_us)}
                     </td>
                     {hasCpu && (
                       <>
-                        <td className="px-2 py-1.5 text-right text-zinc-300">
+                        <td className="px-2 py-1.5 text-right text-[#9ca3af]">
                           {row.cpu_util_pct != null
                             ? `${row.cpu_util_pct.toFixed(1)}%`
                             : '—'}
                         </td>
-                        <td className="px-3.5 py-1.5 text-right text-zinc-400">
+                        <td className="px-3.5 py-1.5 text-right text-[#6b7280]">
                           {row.cycles_per_io != null
                             ? formatNumber(row.cycles_per_io, 0)
                             : '—'}

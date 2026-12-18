@@ -50,9 +50,9 @@ export function TelemetryTab({
     : 0
 
   const tiles: [
-    { label: string; value: string; pill: string; tone?: 'normal' | 'warn' | 'crit' },
-    { label: string; value: string; pill: string; tone?: 'normal' | 'warn' | 'crit' },
-    { label: string; value: string; pill: string; tone?: 'normal' | 'warn' | 'crit' },
+    { label: string; value: string; pill: string; tone?: 'normal' | 'nominal' | 'warn' | 'crit' },
+    { label: string; value: string; pill: string; tone?: 'normal' | 'nominal' | 'warn' | 'crit' },
+    { label: string; value: string; pill: string; tone?: 'normal' | 'nominal' | 'warn' | 'crit' },
   ] = [
     {
       label: 'Temp',
@@ -64,7 +64,7 @@ export function TelemetryTab({
           : tone === 'warn'
             ? 'WARM'
             : 'NOMINAL',
-      tone: smart ? tone : 'normal',
+      tone: smart ? (tone === 'normal' ? 'nominal' : tone) : 'normal',
     },
     {
       label: 'Spare',
@@ -75,7 +75,9 @@ export function TelemetryTab({
           ? 'crit'
           : smart && smart.availableSparePct <= 30
             ? 'warn'
-            : 'normal',
+            : smart
+              ? 'nominal'
+              : 'normal',
     },
     {
       label: 'Life Used',
@@ -106,10 +108,10 @@ export function TelemetryTab({
                 key={d.letter}
                 type="button"
                 onClick={() => onSelectDrive(d.letter)}
-                className={`flex flex-col gap-1.5 rounded-[18px] px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
+                className={`flex flex-col gap-1.5 rounded-[18px] border px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
                   selected
-                    ? 'bg-cavity text-zinc-50'
-                    : 'bg-zinc-900/15 text-zinc-900 hover:bg-zinc-900/25'
+                    ? 'border-cavity-raised-border bg-cavity-raised text-[#f4f4f5]'
+                    : 'border-cavity-raised bg-surface-dim text-[#f4f4f5] hover:bg-surface-dim-hover'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -119,8 +121,8 @@ export function TelemetryTab({
                   <span
                     className={`rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold uppercase ${
                       selected
-                        ? 'bg-frame text-frame-ink'
-                        : 'bg-cavity text-zinc-100'
+                        ? 'bg-[#f4f4f5] text-[#09090b]'
+                        : 'border border-cavity-raised-border bg-cavity text-[#9ca3af]'
                     }`}
                   >
                     {d.busType}
@@ -128,16 +130,12 @@ export function TelemetryTab({
                 </div>
                 <Progress
                   value={usedPct}
-                  className={selected ? 'bg-zinc-700' : 'bg-zinc-900/20'}
-                  indicatorClassName={selected ? 'bg-frame' : 'bg-cavity'}
+                  className="bg-[#23232a]"
+                  indicatorClassName={selected ? 'bg-accent-live' : 'bg-[#6b7280]'}
                 />
-                <div
-                  className={`flex justify-between font-mono text-[10px] tabular-nums ${
-                    selected ? 'text-zinc-400' : 'text-zinc-700'
-                  }`}
-                >
+                <div className="flex justify-between font-mono text-[10px] tabular-nums text-[#9ca3af]">
                   <span>{formatBytes(d.freeBytes)} free</span>
-                  <span>
+                  <span className="text-[#6b7280]">
                     {d.mediaType} · {formatDecimalGB(d.capacityBytes)}
                   </span>
                 </div>
@@ -150,19 +148,19 @@ export function TelemetryTab({
         {smart && (
           <div className="grid grid-cols-2 gap-1.5 pt-1 font-mono text-[10px] tabular-nums">
             <div
-              className={`rounded-full px-3 py-1.5 ${
+              className={`rounded-full border px-3 py-1.5 ${
                 smart.warningTempTimeMins > 0
-                  ? 'bg-amber-500/25 text-amber-950'
-                  : 'bg-zinc-900/12 text-zinc-800'
+                  ? 'border-[#f59e0b]/35 bg-[#f59e0b]/14 text-[#fbbf24]'
+                  : 'border-cavity-border bg-surface-dim text-[#9ca3af]'
               }`}
             >
               WARN {smart.warningTempTimeMins} min
             </div>
             <div
-              className={`rounded-full px-3 py-1.5 ${
+              className={`rounded-full border px-3 py-1.5 ${
                 smart.criticalTempTimeMins > 0
-                  ? 'bg-red-600/20 text-red-900'
-                  : 'bg-zinc-900/12 text-zinc-800'
+                  ? 'border-[#ef4444]/35 bg-[#ef4444]/14 text-[#f87171]'
+                  : 'border-cavity-border bg-surface-dim text-[#9ca3af]'
               }`}
             >
               CRIT {smart.criticalTempTimeMins} min
@@ -174,14 +172,14 @@ export function TelemetryTab({
       {/* Bottom compact pill toggles + refresh */}
       <div className="flex flex-col gap-2 pt-1">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex h-9 flex-1 items-center justify-between gap-2 rounded-full bg-cavity px-3.5 text-zinc-200">
+          <div className="flex h-9 flex-1 items-center justify-between gap-2 rounded-full border border-cavity-border bg-surface-dim px-3.5 text-[#9ca3af]">
             <span className="font-mono text-[10px] uppercase">Removable</span>
             <Switch
               checked={includeRemovable}
               onCheckedChange={onToggleRemovable}
             />
           </div>
-          <div className="flex h-9 flex-1 items-center justify-between gap-2 rounded-full bg-cavity px-3.5 text-zinc-200">
+          <div className="flex h-9 flex-1 items-center justify-between gap-2 rounded-full border border-cavity-border bg-surface-dim px-3.5 text-[#9ca3af]">
             <span className="font-mono text-[10px] uppercase">Auto 2s</span>
             <Switch checked={autoPoll} onCheckedChange={onToggleAutoPoll} />
           </div>
@@ -191,7 +189,7 @@ export function TelemetryTab({
           type="button"
           disabled={refreshing}
           onClick={onRefresh}
-          className="flex h-10 w-full items-center justify-center gap-2 rounded-full bg-cavity px-5 text-xs font-semibold text-zinc-50 transition-colors hover:bg-zinc-800 disabled:opacity-45 cursor-pointer"
+          className="flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[#f4f4f5] px-5 text-xs font-semibold text-[#09090b] transition-colors hover:bg-white disabled:opacity-45 cursor-pointer"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
           Refresh SMART
@@ -214,26 +212,25 @@ export function TelemetryTab({
             </Badge>
           )}
         </div>
-        <span className="font-mono text-[10px] text-zinc-400 tabular-nums">
+        <span className="font-mono text-[10px] text-[#6b7280] tabular-nums">
           {tempHistory.length} samples · throttle @ 70°C
         </span>
       </div>
 
       {/* Temp gauge bar */}
       {smart && (
-        <div className="shrink-0 rounded-full bg-zinc-900/70 px-3 py-2">
+        <div className="shrink-0 rounded-full border border-cavity-border bg-surface-dim px-3 py-2">
           <Progress
             value={tempPct}
-            className="bg-zinc-800"
             indicatorClassName={
               tone === 'crit'
-                ? 'bg-red-500'
+                ? 'bg-[#ef4444]'
                 : tone === 'warn'
-                  ? 'bg-amber-400'
-                  : 'bg-frame'
+                  ? 'bg-[#f59e0b]'
+                  : 'bg-[#34d399]'
             }
           />
-          <div className="mt-1 flex justify-between font-mono text-[9px] text-zinc-500">
+          <div className="mt-1 flex justify-between font-mono text-[9px] text-[#6b7280]">
             <span>20°C</span>
             <span>60°C</span>
             <span>70°C+</span>
@@ -242,13 +239,13 @@ export function TelemetryTab({
         </div>
       )}
 
-      <div className="relative flex-1 min-h-[240px] w-full rounded-[16px] bg-zinc-900/60 p-3">
+      <div className="relative flex-1 min-h-[240px] w-full rounded-[16px] border border-cavity-border bg-surface-dim p-3">
         {tempHistory.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
             <span className="cavity-pill px-3 py-1 font-mono text-[10px] font-semibold uppercase">
               {smart ? 'Collecting' : 'Unavailable'}
             </span>
-            <p className="max-w-xs text-xs text-zinc-400">
+            <p className="max-w-xs text-xs text-[#9ca3af]">
               {smart
                 ? `Waiting for temperature history samples on ${selectedDrive}:.`
                 : 'NVMe SMART log page is unavailable for this drive (common for SATA, USB, or virtual volumes).'}
@@ -261,7 +258,7 @@ export function TelemetryTab({
               margin={{ top: 12, right: 14, left: 0, bottom: 0 }}
             >
               <CartesianGrid
-                stroke="#2e2e33"
+                stroke="#24242b"
                 strokeDasharray="3 3"
                 vertical={false}
               />
@@ -281,9 +278,10 @@ export function TelemetryTab({
               />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: '#141416',
-                  border: '1px solid #3f3f46',
+                  backgroundColor: '#18181c',
+                  border: '1px solid #383844',
                   borderRadius: 12,
+                  color: '#f4f4f5',
                   fontFamily: 'Geist Mono',
                   fontSize: 11,
                 }}
@@ -293,7 +291,7 @@ export function TelemetryTab({
                 y={60}
                 stroke="#f59e0b"
                 strokeDasharray="4 4"
-                strokeOpacity={0.75}
+                strokeOpacity={0.8}
               />
               <ReferenceLine
                 y={70}
@@ -304,7 +302,7 @@ export function TelemetryTab({
               <Line
                 type="monotone"
                 dataKey="tempC"
-                stroke="#e4e4e7"
+                stroke="#38bdf8"
                 strokeWidth={2}
                 dot={false}
                 isAnimationActive={false}

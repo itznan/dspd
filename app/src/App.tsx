@@ -599,7 +599,7 @@ export function App() {
                 <FileText className="h-3.5 w-3.5" />
                 <span>Reports</span>
                 {reports.length > 0 && (
-                  <span className="ml-0.5 rounded-full bg-black/15 px-1.5 font-mono text-[9px] leading-tight tabular-nums">
+                  <span className="ml-0.5 rounded-full bg-current/15 px-1.5 font-mono text-[9px] leading-tight tabular-nums">
                     {reports.length}
                   </span>
                 )}
@@ -608,12 +608,12 @@ export function App() {
           </Tabs>
 
           {/* Right dark header bar with top-right utility notch */}
-          <div className="flex flex-1 min-w-[260px] items-center justify-between gap-2 rounded-full bg-cavity px-4 py-1.5 text-foreground">
+          <div className="flex flex-1 min-w-[260px] items-center justify-between gap-2 rounded-full border border-cavity-border bg-cavity px-4 py-1.5 text-[#f4f4f5]">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="font-mono text-sm font-bold tracking-tight text-zinc-50">
+              <span className="font-mono text-sm font-bold tracking-tight text-[#f4f4f5]">
                 dspd
               </span>
-              <span className="font-mono text-[10px] text-zinc-400">v0.3.3</span>
+              <span className="font-mono text-[10px] text-[#6b7280]">v0.3.3</span>
               {smart && (
                 <Badge
                   variant={
@@ -621,7 +621,7 @@ export function App() {
                       ? 'destructive'
                       : tone === 'warn'
                         ? 'warning'
-                        : 'solid'
+                        : 'nominal'
                   }
                   className="ml-1"
                 >
@@ -631,13 +631,13 @@ export function App() {
             </div>
 
             <div className="flex items-center gap-1.5">
-              <HardDrive className="hidden h-3.5 w-3.5 text-zinc-400 sm:block" />
+              <HardDrive className="hidden h-3.5 w-3.5 text-[#6b7280] sm:block" />
               <Select
                 disabled={running}
                 value={config.drive}
                 onValueChange={(val) => updateConfig({ drive: val })}
               >
-                <SelectTrigger className="h-7 w-[clamp(140px,18vw,230px)] bg-cavity-raised font-mono text-[11px] focus:ring-zinc-500">
+                <SelectTrigger className="h-7 w-[clamp(140px,18vw,230px)] border-cavity-raised-border bg-cavity-raised font-mono text-[11px] hover:bg-[#2a2a33]">
                   <SelectValue placeholder="Drive" />
                 </SelectTrigger>
                 <SelectContent>
@@ -661,7 +661,7 @@ export function App() {
                   void refreshDrives(includeRemovable)
                   void refreshSmart(config.drive)
                 }}
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-cavity-raised text-zinc-300 transition-colors hover:bg-frame hover:text-frame-ink disabled:opacity-45 cursor-pointer"
+                className="flex h-7 w-7 items-center justify-center rounded-full border border-cavity-raised-border bg-surface-dim text-[#9ca3af] transition-colors hover:bg-surface-dim-hover hover:text-[#f4f4f5] disabled:opacity-45 cursor-pointer"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
@@ -673,7 +673,7 @@ export function App() {
                 title="Sweep orphaned test files"
                 disabled={running}
                 onClick={() => void handleSweep()}
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-cavity-raised text-zinc-300 transition-colors hover:bg-frame hover:text-frame-ink disabled:opacity-45 cursor-pointer"
+                className="flex h-7 w-7 items-center justify-center rounded-full border border-cavity-raised-border bg-surface-dim text-[#9ca3af] transition-colors hover:bg-surface-dim-hover hover:text-[#f4f4f5] disabled:opacity-45 cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
@@ -687,7 +687,7 @@ export function App() {
                 }
                 disabled={checkingUpdate}
                 onClick={() => void handleCheckUpdates()}
-                className="relative flex h-7 w-7 items-center justify-center rounded-full bg-cavity-raised text-zinc-300 transition-colors hover:bg-frame hover:text-frame-ink disabled:opacity-45 cursor-pointer"
+                className="relative flex h-7 w-7 items-center justify-center rounded-full border border-cavity-raised-border bg-surface-dim text-[#9ca3af] transition-colors hover:bg-surface-dim-hover hover:text-[#f4f4f5] disabled:opacity-45 cursor-pointer"
               >
                 <Download
                   className={`h-3.5 w-3.5 ${checkingUpdate ? 'animate-pulse' : ''}`}
@@ -695,7 +695,7 @@ export function App() {
                 {availableUpdate && (
                   <span
                     aria-hidden="true"
-                    className="absolute right-1 top-1 h-2 w-2 rounded-full bg-amber-400 ring-2 ring-cavity"
+                    className="absolute right-1 top-1 h-2 w-2 rounded-full bg-[#f59e0b] ring-2 ring-cavity"
                   />
                 )}
               </button>
@@ -792,8 +792,8 @@ export function App() {
           toastOpen ? 'is-open' : ''
         } ${
           toast.isError
-            ? 'border-red-500/45 bg-red-950/95 text-red-200'
-            : 'border-zinc-700 bg-cavity text-zinc-100'
+            ? 'border-[#ef4444]/35 bg-[#231416] text-[#f87171]'
+            : 'border-cavity-raised-border bg-cavity-raised text-[#f4f4f5]'
         }`}
       >
         {toast.msg}

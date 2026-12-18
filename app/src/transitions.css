@@ -29,20 +29,20 @@
   --panel-blur: 2px;
   --panel-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
-  /* Shimmer text (15-shimmer-text.md) — tuned for #09090b dark monochrome */
+  /* Shimmer text (15-shimmer-text.md) — tuned for #18181c dark instrument cavity */
   --shimmer-dur: 2000ms;
-  --shimmer-base: #71717a;
-  --shimmer-highlight: #fafafa;
+  --shimmer-base: #6b7280;
+  --shimmer-highlight: #f4f4f5;
   --shimmer-band: 400%;
   --shimmer-ease: linear;
 
-  /* Tabs sliding (16-tabs-sliding.md) — reference pill-track style (dark track, crisp light pill) */
+  /* Tabs sliding (16-tabs-sliding.md) — crisp #f4f4f5 active pill on #18181c track */
   --tabs-dur: 250ms;
   --tabs-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --tabs-text-muted: #d4d4d8;
-  --tabs-text-active: #141416;
-  --tabs-bar-bg: #1b1b1e;
-  --tabs-pill-bg: #e4e4e7;
+  --tabs-text-muted: #9ca3af;
+  --tabs-text-active: #09090b;
+  --tabs-bar-bg: #18181c;
+  --tabs-pill-bg: #f4f4f5;
 
   /* Toast open / close (22-toast.md) */
   --toast-open: 350ms;
@@ -205,6 +205,7 @@
   gap: 4px;
   padding: 5px;
   border-radius: 9999px;
+  border: 1px solid #26262e;
   background: var(--tabs-bar-bg);
 }
 .t-tab {

@@ -64,14 +64,14 @@ export function UpdateDialog({
         </DialogHeader>
 
         {update?.body && (
-          <pre className="max-h-44 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-background p-3 font-mono text-[11px] leading-relaxed text-zinc-300">
+          <pre className="max-h-44 overflow-auto whitespace-pre-wrap rounded-[14px] border border-cavity-border bg-surface-dim p-3 font-mono text-[11px] leading-relaxed text-[#9ca3af]">
             {update.body}
           </pre>
         )}
 
         {running && (
-          <div className="mt-3 flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+          <div className="mt-3 flex items-start gap-2 rounded-[14px] border border-[#f59e0b]/35 bg-[#f59e0b]/14 px-3 py-2 text-xs text-[#fbbf24]">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#f59e0b]" />
             <span>Wait for the active benchmark to finish or stop it before installing.</span>
           </div>
         )}
@@ -85,7 +85,7 @@ export function UpdateDialog({
               >
                 {progressPct >= 100 ? 'Installing & restarting...' : 'Downloading update...'}
               </span>
-              <span className="tabular-nums text-muted-foreground">
+              <span className="tabular-nums text-[#9ca3af]">
                 {progressPct.toFixed(0)}%
               </span>
             </div>
@@ -94,7 +94,7 @@ export function UpdateDialog({
         )}
 
         {error && (
-          <div className="mt-3 rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+          <div className="mt-3 rounded-[14px] border border-[#ef4444]/35 bg-[#ef4444]/14 px-3 py-2 text-xs text-[#f87171]">
             {error}
           </div>
         )}

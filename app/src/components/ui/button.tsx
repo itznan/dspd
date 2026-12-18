@@ -8,17 +8,17 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-white',
-        dark: 'bg-cavity text-foreground hover:bg-zinc-800',
+        default: 'bg-[#f4f4f5] text-[#09090b] hover:bg-white',
+        dark: 'border border-cavity-border bg-cavity text-[#f4f4f5] hover:bg-cavity-raised hover:border-cavity-raised-border',
         outline:
-          'border border-cavity-line bg-transparent text-foreground hover:bg-accent hover:border-zinc-500',
+          'border border-cavity-border bg-transparent text-[#f4f4f5] hover:bg-cavity-raised hover:border-cavity-raised-border',
         secondary:
-          'bg-cavity-raised text-secondary-foreground hover:bg-zinc-700',
-        ghost: 'text-muted-foreground hover:bg-accent hover:text-foreground',
+          'border border-cavity-raised-border bg-cavity-raised text-[#f4f4f5] hover:bg-[#2c2c35]',
+        ghost: 'text-[#9ca3af] hover:bg-cavity-raised hover:text-[#f4f4f5]',
         warning:
-          'border border-amber-500/45 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25',
+          'border border-[#f59e0b]/35 bg-[#f59e0b]/14 text-[#fbbf24] hover:bg-[#f59e0b]/22',
         destructive:
-          'border border-red-500/45 bg-red-500/15 text-red-300 hover:bg-red-500/25',
+          'border border-[#ef4444]/35 bg-[#ef4444]/14 text-[#f87171] hover:bg-[#ef4444]/22',
       },
       size: {
         default: 'h-9 px-4',

@@ -13,7 +13,7 @@ export const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      'flex h-9 w-full items-center justify-between gap-2 rounded-full border-0 bg-cavity px-3.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-zinc-500 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:truncate cursor-pointer',
+      'flex h-9 w-full items-center justify-between gap-2 rounded-full border border-cavity-border bg-surface-dim px-3.5 text-xs text-[#f4f4f5] hover:bg-surface-dim-hover focus:outline-none focus:border-accent-live/70 focus:ring-1 focus:ring-accent-live/50 disabled:cursor-not-allowed disabled:opacity-45 [&>span]:truncate cursor-pointer',
       className,
     )}
     {...props}
@@ -35,7 +35,7 @@ export const SelectContent = React.forwardRef<
       ref={ref}
       position={position}
       className={cn(
-        'relative z-50 max-h-72 min-w-[8rem] overflow-hidden rounded-[18px] border border-zinc-700 bg-popover p-1 text-popover-foreground shadow-2xl',
+        'relative z-50 max-h-72 min-w-[8rem] overflow-hidden rounded-[18px] border border-cavity-raised-border bg-cavity p-1 text-[#f4f4f5] shadow-2xl',
         position === 'popper' && 'translate-y-1',
         className,
       )}
@@ -61,7 +61,7 @@ export const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex w-full cursor-pointer select-none items-center rounded-full py-1.5 pl-7 pr-3 text-xs outline-none focus:bg-frame focus:text-frame-ink data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+      'relative flex w-full cursor-pointer select-none items-center rounded-full py-1.5 pl-7 pr-3 text-xs text-[#f4f4f5] outline-none focus:bg-[#f4f4f5] focus:text-[#09090b] data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
       className,
     )}
     {...props}

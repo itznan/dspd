@@ -31,16 +31,16 @@ export function WearDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <div className="flex items-center gap-2 text-amber-400">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            <DialogTitle className="text-amber-300">
+          <div className="flex items-center gap-2 text-[#fbbf24]">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-[#f59e0b]" />
+            <DialogTitle className="text-[#fbbf24]">
               Confirm SSD write wear
             </DialogTitle>
           </div>
           <DialogDescription>
             This {mode === 'sustained' ? 'sustained write profile' : 'benchmark'}{' '}
             writes temporary data directly to{' '}
-            <span className="font-mono text-zinc-200">
+            <span className="font-mono text-[#f4f4f5]">
               {drive ? `${drive.letter}: (${drive.model})` : 'the selected drive'}
             </span>
             . The temporary file is deleted automatically on completion,
@@ -48,8 +48,8 @@ export function WearDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2.5 font-mono text-xs text-amber-200 flex items-center justify-between tabular-nums">
-          <span className="text-amber-400/90">Estimated total writes</span>
+        <div className="flex items-center justify-between rounded-[14px] border border-[#f59e0b]/35 bg-[#f59e0b]/14 px-3.5 py-2.5 font-mono text-xs text-[#fbbf24] tabular-nums">
+          <span>Estimated total writes</span>
           <span className="font-semibold">
             {estimatedWriteGib.toFixed(1)} GiB
           </span>
