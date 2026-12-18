@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-19
+### Fixed
+- Cleared stale cached `app/src-tauri/target/release/bundle` outputs before `npm run tauri build` in `release.yml`, matched installer filenames by exact `${ver}`, and verified the decoded `.sig` payload matches `${ver}` so `latest.json` can never point at a previous version's installer.
+- Updated `Cargo.lock` compatible dependencies (`serde 1.0.230`, `serde_json 1.0.157`, `chrono 0.4.46`, `windows-sys 0.101.0`, etc.).
+
 ## [0.3.5] - 2026-12-19
 ### Changed
 - Upgraded the `windows` crate from `0.62` to `0.101` (`IncursSeekPenalty` check updated for `u8` Win32 `BOOLEAN`).

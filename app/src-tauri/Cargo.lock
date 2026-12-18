@@ -780,7 +780,7 @@ dependencies = [
 
 [[package]]
 name = "dspd"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "anyhow",
  "chrono",
@@ -799,7 +799,7 @@ dependencies = [
 
 [[package]]
 name = "dspd-gui"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "dspd",
  "serde",

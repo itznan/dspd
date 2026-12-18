@@ -209,6 +209,13 @@ jobs:
         working-directory: app
         run: npm ci
 
+      - name: Clear stale cached bundle outputs
+        shell: pwsh
+        run: |
+          if (Test-Path "app/src-tauri/target/release/bundle") {
+            Remove-Item -Recurse -Force "app/src-tauri/target/release/bundle"
+          }
+
       - name: Build Tauri desktop installers (NSIS, MSI & updater signatures)
         working-directory: app
         env:
@@ -224,10 +231,19 @@ jobs:
           $baseUrl = "https://github.com/itznan/dspd/releases/download/${tag}"
           New-Item -ItemType Directory -Force -Path dist-gui | Out-Null
 
-          $nsis = Get-ChildItem "app/src-tauri/target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
+          $nsis = Get-Item "app/src-tauri/target/release/bundle/nsis/dspd_${ver}_x64-setup.exe" -ErrorAction Stop
           $nsisSig = Get-Item "$($nsis.FullName).sig" -ErrorAction Stop
-          $msi = Get-ChildItem "app/src-tauri/target/release/bundle/msi/*.msi" | Select-Object -First 1
+          $msi = Get-Item "app/src-tauri/target/release/bundle/msi/dspd_${ver}_x64_en-US.msi" -ErrorAction Stop
           $msiSig = Get-Item "$($msi.FullName).sig" -ErrorAction SilentlyContinue
+
+          # Verify every signature file matches this exact release filename and version
+          $escVer = [regex]::Escape($ver)
+          foreach ($sig in @($nsisSig, $msiSig) | Where-Object { $_ }) {
+            $sigRaw = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((Get-Content $sig.FullName -Raw).Trim()))
+            if ($sigRaw -notmatch "file:dspd_${escVer}_" -or $sigRaw -notmatch "\tversion:${escVer}(\s|$)") {
+              throw "Signature $($sig.Name) does not match version ${ver}: $sigRaw"
+            }
+          }
 
           $toCopy = @($nsis, $nsisSig, $msi)
           if ($msiSig) { $toCopy += $msiSig }

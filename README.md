@@ -21,7 +21,7 @@ The detached Tauri v2 desktop app provides a monochrome instrument UI over the s
 
 ### Install the desktop app
 
-1. Download `dspd_0.3.5_x64-setup.exe` (or the latest version) from [GitHub Releases](https://github.com/itznan/dspd/releases/latest).
+1. Download `dspd_0.3.6_x64-setup.exe` (or the latest version) from [GitHub Releases](https://github.com/itznan/dspd/releases/latest).
 2. Run the installer — it installs `dspd` with Start Menu shortcuts and includes a standard uninstaller.
 3. **Note:** Windows SmartScreen may show a warning because the installer is not code-signed with an EV/OV certificate. Click **More info → Run anyway** if you trust the release.
 4. Once installed, the app checks GitHub Releases for signed updates automatically (and from the header **Check for updates** button).
@@ -35,8 +35,8 @@ npm run tauri build
 ```
 
 Output installers on Windows:
-- **NSIS (`*-setup.exe` with uninstaller):** `app\src-tauri\target\release\bundle\nsis\dspd_0.3.5_x64-setup.exe`
-- **MSI:** `app\src-tauri\target\release\bundle\msi\dspd_0.3.5_x64_en-US.msi`
+- **NSIS (`*-setup.exe` with uninstaller):** `app\src-tauri\target\release\bundle\nsis\dspd_0.3.6_x64-setup.exe`
+- **MSI:** `app\src-tauri\target\release\bundle\msi\dspd_0.3.6_x64_en-US.msi`
 
 ---
 
