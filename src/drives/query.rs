@@ -115,7 +115,7 @@ pub fn query_seek_penalty(letter: char, handle: HANDLE) -> Result<MediaType, Dri
         ));
     }
 
-    Ok(if desc.IncursSeekPenalty {
+    Ok(if desc.IncursSeekPenalty != 0 {
         MediaType::HDD
     } else {
         MediaType::SSD
