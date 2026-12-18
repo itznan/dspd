@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-19
+### Changed
+- Switched desktop bento UI to the cohesive dark instrument palette (`#09090b` backdrop, `#111114` frame, `#18181c` cavities, `#23232a` active surfaces, `#38bdf8` live data accent, `#34d399` nominal, `#f59e0b` warning, `#ef4444` critical).
+- Configured `release.yml` to automatically create a signed GitHub Release on `main` pushes whenever `Cargo.toml` introduces an untagged strict 3-part semver version.
+
+### Removed
+- Removed unused `app/src/components/PreflightBar.tsx`.
+
 ## [0.3.3] - 2026-12-19
 ### Changed
 - Redesigned the desktop app UI with a light-frame (`#e4e4e7`) + deep-charcoal bento cavity (`#1b1b1e`) layout, unified proportional corner radii and gutters, sliding pill tab bar, and capsule controls across all four tabs via a shared `BentoLayout` component.

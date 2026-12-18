@@ -2,7 +2,7 @@
 ; Copyright (c) 2026 itznan.
 ; Script for Inno Setup 6 - dspd Disk Benchmark Engine for Windows
 #ifndef MyAppVersion
-  #define MyAppVersion "0.3.3"
+  #define MyAppVersion "0.3.4"
 #endif
 
 #ifndef MyAppTarget

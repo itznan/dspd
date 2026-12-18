@@ -613,7 +613,7 @@ export function App() {
               <span className="font-mono text-sm font-bold tracking-tight text-[#f4f4f5]">
                 dspd
               </span>
-              <span className="font-mono text-[10px] text-[#6b7280]">v0.3.3</span>
+              <span className="font-mono text-[10px] text-[#6b7280]">v0.3.4</span>
               {smart && (
                 <Badge
                   variant={

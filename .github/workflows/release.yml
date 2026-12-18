@@ -2,6 +2,8 @@ name: Release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
   workflow_dispatch:
@@ -17,11 +19,14 @@ jobs:
     name: Prepare Release Version
     runs-on: windows-latest
     outputs:
+      should_release: ${{ steps.vars.outputs.should_release }}
       release_tag: ${{ steps.vars.outputs.release_tag }}
       version: ${{ steps.vars.outputs.version }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Determine Release Tag and Version
         id: vars
@@ -34,23 +39,41 @@ jobs:
             throw "Could not read version from Cargo.toml"
           }
 
+          $tauriVer = (Get-Content "app/src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json).version
+          if ($tauriVer -ne $baseVer) {
+            throw "Version mismatch: Cargo.toml=$baseVer, tauri.conf.json=$tauriVer"
+          }
+
           if ($env:GITHUB_REF_TYPE -eq "tag") {
             $releaseTag = $env:GITHUB_REF_NAME
             $ver = $releaseTag.TrimStart('v')
+            $shouldRelease = "true"
           } else {
             $releaseTag = "v${baseVer}"
             $ver = $baseVer
+            # Auto-release on main push only when this strict 3-part semver tag does not exist yet
+            # (prevents invalid 4-part semver and updater version mismatch loops).
+            $existing = git tag -l $releaseTag
+            if ($existing) {
+              Write-Host "Tag $releaseTag already exists; skipping auto-release."
+              $shouldRelease = "false"
+            } else {
+              $shouldRelease = "true"
+            }
           }
 
+          Write-Host "Should Release: $shouldRelease"
           Write-Host "Release Tag: $releaseTag"
           Write-Host "Version: $ver"
 
+          "should_release=$shouldRelease" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "release_tag=$releaseTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
   build-cli:
     name: Build CLI (${{ matrix.target }})
     needs: prepare
+    if: needs.prepare.outputs.should_release == 'true'
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -142,6 +165,7 @@ jobs:
   build-gui:
     name: Build Desktop GUI (x86_64-pc-windows-msvc)
     needs: prepare
+    if: needs.prepare.outputs.should_release == 'true'
     runs-on: windows-latest
 
     steps:
@@ -250,6 +274,7 @@ jobs:
   publish:
     name: Publish Release
     needs: [prepare, build-cli, build-gui]
+    if: needs.prepare.outputs.should_release == 'true'
     runs-on: windows-latest
     steps:
       - name: Checkout repository
