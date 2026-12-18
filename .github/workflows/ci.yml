@@ -11,7 +11,7 @@ env:
 
 jobs:
   check-core:
-    name: Core CLI & API (fmt / clippy / test)
+    name: fmt / clippy / test
     runs-on: windows-latest
 
     steps:

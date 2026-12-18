@@ -168,26 +168,76 @@ jobs:
           key: ${{ runner.os }}-tauri-release-${{ hashFiles('app/src-tauri/Cargo.lock', 'Cargo.lock') }}
           restore-keys: ${{ runner.os }}-tauri-release-
 
+      - name: Verify updater signing configuration
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY)) {
+            throw "Missing repository secret TAURI_SIGNING_PRIVATE_KEY. Generate keys with 'npx tauri signer generate -w `$HOME\.tauri\dspd.key', add the private key as a repo secret, and put dspd.key.pub in app/src-tauri/tauri.conf.json."
+          }
+          $conf = Get-Content "app/src-tauri/tauri.conf.json" -Raw
+          if ($conf -match "REPLACE_WITH_CONTENTS_OF_DSPD_KEY_PUB") {
+            throw "Replace REPLACE_WITH_CONTENTS_OF_DSPD_KEY_PUB in app/src-tauri/tauri.conf.json with the contents of dspd.key.pub before publishing a release."
+          }
+
       - name: Install frontend dependencies
         working-directory: app
         run: npm ci
 
-      - name: Build Tauri desktop installers (NSIS & MSI)
+      - name: Build Tauri desktop installers (NSIS, MSI & updater signatures)
         working-directory: app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm run tauri build
 
-      - name: Stage GUI artifacts & generate SHA256 checksums
+      - name: Stage GUI artifacts, SHA256 checksums & latest.json
         shell: pwsh
         run: |
+          $tag = "${{ needs.prepare.outputs.release_tag }}"
+          $ver = "${{ needs.prepare.outputs.version }}"
+          $baseUrl = "https://github.com/itznan/dspd/releases/download/${tag}"
           New-Item -ItemType Directory -Force -Path dist-gui | Out-Null
-          $nsis = Get-ChildItem "app/src-tauri/target/release/bundle/nsis/*-setup.exe"
-          $msi  = Get-ChildItem "app/src-tauri/target/release/bundle/msi/*.msi"
-          foreach ($f in @($nsis) + @($msi)) {
-            $dest = Join-Path "dist-gui" $f.Name
-            Copy-Item $f.FullName -Destination $dest
-            $hash = (Get-FileHash -Path $dest -Algorithm SHA256).Hash.ToLower()
-            "${hash}  $($f.Name)" | Out-File -Encoding ascii "${dest}.sha256"
+
+          $nsis = Get-ChildItem "app/src-tauri/target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
+          $nsisSig = Get-Item "$($nsis.FullName).sig" -ErrorAction Stop
+          $msi = Get-ChildItem "app/src-tauri/target/release/bundle/msi/*.msi" | Select-Object -First 1
+          $msiSig = Get-Item "$($msi.FullName).sig" -ErrorAction SilentlyContinue
+
+          $toCopy = @($nsis, $nsisSig, $msi)
+          if ($msiSig) { $toCopy += $msiSig }
+          foreach ($f in $toCopy) {
+            Copy-Item $f.FullName -Destination (Join-Path "dist-gui" $f.Name)
           }
+          foreach ($bin in @($nsis, $msi)) {
+            $hash = (Get-FileHash -Path (Join-Path "dist-gui" $bin.Name) -Algorithm SHA256).Hash.ToLower()
+            "${hash}  $($bin.Name)" | Out-File -Encoding ascii (Join-Path "dist-gui" "$($bin.Name).sha256")
+          }
+
+          $nsisEntry = @{
+            signature = (Get-Content $nsisSig.FullName -Raw).Trim()
+            url = "${baseUrl}/$($nsis.Name)"
+          }
+          $platforms = @{
+            "windows-x86_64" = $nsisEntry
+            "windows-x86_64-nsis" = $nsisEntry
+          }
+          if ($msiSig) {
+            $platforms["windows-x86_64-msi"] = @{
+              signature = (Get-Content $msiSig.FullName -Raw).Trim()
+              url = "${baseUrl}/$($msi.Name)"
+            }
+          }
+          $latest = [ordered]@{
+            version = $ver
+            notes = "See release notes: https://github.com/itznan/dspd/releases/tag/${tag}"
+            pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            platforms = $platforms
+          }
+          $latestJson = $latest | ConvertTo-Json -Depth 5
+          [System.IO.File]::WriteAllText((Join-Path (Resolve-Path "dist-gui") "latest.json"), $latestJson, (New-Object System.Text.UTF8Encoding($false)))
+
           Get-ChildItem -Path dist-gui | Format-Table Name, Length
 
       - name: Upload GUI artifacts
@@ -218,8 +268,8 @@ jobs:
           Get-ChildItem -Path release-assets | Format-Table Name, Length
           $files = Get-ChildItem -Path release-assets -File
           Write-Host "Total assets downloaded: $($files.Count)"
-          if ($files.Count -lt 12) {
-            throw "Expected at least 12 release assets (CLI x64/arm64 + GUI NSIS/MSI + checksums), found $($files.Count)"
+          if ($files.Count -lt 14) {
+            throw "Expected at least 14 release assets (CLI x64/arm64 + GUI NSIS/MSI/sig/latest.json + checksums), found $($files.Count)"
           }
 
       - name: Publish GitHub Release

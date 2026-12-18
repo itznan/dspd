@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-19
+### Added
+- Signed Tauri v2 auto-updater (`tauri-plugin-updater` + `tauri-plugin-process`) with quiet startup check, header update button, release notes confirmation dialog, download progress indicator, and benchmark-active install guard.
+- Unified signed release workflow generating `*.sig` artifacts and `latest.json` alongside CLI and GUI installers.
+
+### Fixed
+- Restored the required CI status check name (`fmt / clippy / test`) on `check-core` to match branch protection rules.
+
 ## [0.3.0] - 2026-12-19
 ### Added
 - Front-end-agnostic `dspd::api` layer (`BenchConfig`, `BenchEvent`, `CancelToken`, `preflight`, `run`, `export_report`, `sweep_orphans`) and live lock-free throughput probe (`LiveProbe`).

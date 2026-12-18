@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   Activity,
+  Download,
   FileText,
   Flame,
   Gauge,
@@ -29,8 +30,10 @@ import {
 import { TelemetryTab } from '@/components/TelemetryTab'
 import { ReportsTab } from '@/components/ReportsTab'
 import { WearDialog } from '@/components/WearDialog'
+import { UpdateDialog } from '@/components/UpdateDialog'
 import { formatBytes, tempTone } from '@/lib/format'
 import { api } from '@/lib/ipc'
+import { checkForUpdate, type Update } from '@/lib/updater'
 import type {
   BenchConfig,
   BenchEvent,
@@ -138,6 +141,9 @@ export function App() {
   const [wearModalMode, setWearModalMode] = useState<
     'standard' | 'sustained' | null
   >(null)
+  const [availableUpdate, setAvailableUpdate] = useState<Update | null>(null)
+  const [updateDialogOpen, setUpdateDialogOpen] = useState(false)
+  const [checkingUpdate, setCheckingUpdate] = useState(false)
 
   const toastTimer = useRef<number | null>(null)
   const notify = useCallback((msg: string, isError = false) => {
@@ -238,6 +244,40 @@ export function App() {
       .catch((e) => notify(`Drive scan failed: ${String(e)}`, true))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Quiet startup update check (errors are intentionally ignored on launch).
+  useEffect(() => {
+    let active = true
+    checkForUpdate()
+      .then((u) => {
+        if (active && u) setAvailableUpdate(u)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const handleCheckUpdates = useCallback(async () => {
+    if (availableUpdate) {
+      setUpdateDialogOpen(true)
+      return
+    }
+    setCheckingUpdate(true)
+    try {
+      const u = await checkForUpdate()
+      if (u) {
+        setAvailableUpdate(u)
+        setUpdateDialogOpen(true)
+      } else {
+        notify('dspd is up to date.')
+      }
+    } catch (e) {
+      notify(`Update check failed: ${String(e)}`, true)
+    } finally {
+      setCheckingUpdate(false)
+    }
+  }, [availableUpdate, notify])
 
   // Refresh SMART when selected drive changes
   useEffect(() => {
@@ -548,7 +588,7 @@ export function App() {
               <span className="font-mono text-sm font-semibold tracking-tight text-foreground">
                 dspd
               </span>
-              <span className="font-mono text-[10px] text-zinc-500">v0.3.0</span>
+              <span className="font-mono text-[10px] text-zinc-500">v0.3.1</span>
             </div>
 
             <div className="h-4 w-px bg-border" />
@@ -647,6 +687,29 @@ export function App() {
             >
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
+
+            <Button
+              variant="ghost"
+              size="icon"
+              className="relative h-7 w-7"
+              title={
+                availableUpdate
+                  ? `Update available: v${availableUpdate.version}`
+                  : 'Check for updates'
+              }
+              disabled={checkingUpdate}
+              onClick={() => void handleCheckUpdates()}
+            >
+              <Download
+                className={`h-3.5 w-3.5 ${checkingUpdate ? 'animate-pulse' : ''}`}
+              />
+              {availableUpdate && (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-400"
+                />
+              )}
+            </Button>
           </div>
         </div>
       </header>
@@ -743,6 +806,13 @@ export function App() {
           setWearModalMode(null)
           if (mode) void runSession(mode)
         }}
+      />
+
+      <UpdateDialog
+        open={updateDialogOpen}
+        onOpenChange={setUpdateDialogOpen}
+        update={availableUpdate}
+        running={running}
       />
     </div>
   )
