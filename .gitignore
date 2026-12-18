@@ -5,3 +5,5 @@
 .vscode/
 *.iml
 installer/Output/
+*.key
+*.password.txt

@@ -588,7 +588,7 @@ export function App() {
               <span className="font-mono text-sm font-semibold tracking-tight text-foreground">
                 dspd
               </span>
-              <span className="font-mono text-[10px] text-zinc-500">v0.3.1</span>
+              <span className="font-mono text-[10px] text-zinc-500">v0.3.2</span>
             </div>
 
             <div className="h-4 w-px bg-border" />

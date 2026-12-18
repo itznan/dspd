@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-19
+### Changed
+- Rotated the Tauri updater signing key to a 32-character password-protected keypair and updated the embedded public key.
+- Added `*.key` and `*.password.txt` rules to `.gitignore`.
+
 ## [0.3.1] - 2026-12-19
 ### Added
 - Signed Tauri v2 auto-updater (`tauri-plugin-updater` + `tauri-plugin-process`) with quiet startup check, header update button, release notes confirmation dialog, download progress indicator, and benchmark-active install guard.
