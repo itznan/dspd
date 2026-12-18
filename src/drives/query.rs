@@ -108,6 +108,13 @@ pub fn query_seek_penalty(letter: char, handle: HANDLE) -> Result<MediaType, Dri
         .map_err(|e| DriveError::IoctlFailed(letter, e))?;
     }
 
+    if (bytes_returned as usize) < mem::size_of::<DEVICE_SEEK_PENALTY_DESCRIPTOR>() {
+        return Err(DriveError::IoctlFailed(
+            letter,
+            windows::Win32::Foundation::ERROR_INVALID_DATA.into(),
+        ));
+    }
+
     Ok(if desc.IncursSeekPenalty {
         MediaType::HDD
     } else {

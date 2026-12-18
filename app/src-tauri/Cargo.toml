@@ -1,0 +1,28 @@
+# Detached workspace so root `cargo test` never pulls in Tauri dependencies.
+[workspace]
+
+[package]
+name = "dspd-gui"
+version = "0.3.0"
+edition = "2021"
+rust-version = "1.88.0"
+authors = ["itznan"]
+license = "MIT"
+description = "Desktop GUI for dspd disk benchmarking on Windows."
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+dspd = { path = "../.." }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true

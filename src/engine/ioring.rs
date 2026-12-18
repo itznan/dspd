@@ -12,6 +12,7 @@
 
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::OnceLock;
 use std::time::Instant;
 
 use anyhow::{Context, Result};
@@ -21,6 +22,7 @@ use windows::core::{s, w, HRESULT};
 use windows::Win32::Foundation::{HANDLE, S_OK};
 use windows::Win32::Storage::FileSystem::FlushFileBuffers;
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryW};
+use windows::Win32::System::IO::CancelIoEx;
 
 use super::buffers::AlignedBuffer;
 use super::cpu::{CpuMetrics, CpuSnapshot};
@@ -209,7 +211,8 @@ impl IoRingApi {
     /// Attempt to dynamically resolve IoRing symbols from `kernelbase.dll` or `kernel32.dll`.
     #[allow(clippy::missing_transmute_annotations)]
     pub fn load() -> Option<Self> {
-        unsafe {
+        static CACHED: OnceLock<Option<IoRingApi>> = OnceLock::new();
+        *CACHED.get_or_init(|| unsafe {
             let mut h_mod = GetModuleHandleW(w!("kernelbase.dll")).unwrap_or_default();
             if h_mod.is_invalid() {
                 if let Ok(loaded) = LoadLibraryW(w!("kernelbase.dll")) {
@@ -246,7 +249,7 @@ impl IoRingApi {
                 build_register_buffers: p_reg_bufs
                     .map(|p| std::mem::transmute::<_, PfnBuildIoRingRegisterBuffers>(p)),
             })
-        }
+        })
     }
 }
 
@@ -288,6 +291,16 @@ impl IoRingEngine {
 
     /// Initialize a new IoRing storage engine for the specified file handle and profile.
     pub fn new(file: HANDLE, file_size: u64, profile: &Profile) -> Result<Self> {
+        Self::new_for_io(file, file_size, profile, true)
+    }
+
+    /// Initialize an IoRing engine, skipping RNG buffer fill when `needs_write` is false.
+    pub fn new_for_io(
+        file: HANDLE,
+        file_size: u64,
+        profile: &Profile,
+        needs_write: bool,
+    ) -> Result<Self> {
         let api = IoRingApi::load()
             .context("IoRing is not supported on this Windows build (requires Windows 11)")?;
 
@@ -330,7 +343,11 @@ impl IoRingEngine {
         let max_bs = profile.block_size.max(profile.block_size_alt.unwrap_or(0)) as usize;
         let mut buffers = Vec::with_capacity(qd);
         for _ in 0..qd {
-            buffers.push(AlignedBuffer::new_random(max_bs)?);
+            buffers.push(if needs_write {
+                AlignedBuffer::new_random(max_bs)?
+            } else {
+                AlignedBuffer::new_zeroed(max_bs)?
+            });
         }
 
         let mut engine = Self {
@@ -422,7 +439,7 @@ impl IoRingEngine {
         }
     }
 
-    /// Run one timed benchmark pass using the IoRing backend.
+    /// Run one timed benchmark pass using the IoRing backend (no live progress probe).
     pub fn run_pass(
         &mut self,
         duration_secs: u64,
@@ -430,6 +447,29 @@ impl IoRingEngine {
         is_write: bool,
         rw_mix: Option<RwMix>,
         cancelled: &AtomicBool,
+    ) -> Result<PassResult> {
+        self.run_pass_probed(
+            duration_secs,
+            warmup_secs,
+            is_write,
+            rw_mix,
+            cancelled,
+            None,
+        )
+    }
+
+    /// Run one timed benchmark pass using the IoRing backend.
+    ///
+    /// When `probe` is provided, every completed I/O inside the measured window is also
+    /// recorded into it so a sampler thread can report live throughput.
+    pub fn run_pass_probed(
+        &mut self,
+        duration_secs: u64,
+        warmup_secs: u64,
+        is_write: bool,
+        rw_mix: Option<RwMix>,
+        cancelled: &AtomicBool,
+        probe: Option<&super::probe::LiveProbe>,
     ) -> Result<PassResult> {
         let mut result = PassResult::new()?;
         let qd = self.profile.queue_depth;
@@ -527,6 +567,9 @@ impl IoRingEngine {
 
                     if measuring && now_elapsed < pass_end {
                         let latency_us = qpc_elapsed_us(self.slots[slot].issued_qpc, now_qpc);
+                        if let Some(p) = probe {
+                            p.record(bytes, latency_us);
+                        }
                         match self.slots[slot].op {
                             IoOp::Read => result.record_read(bytes, latency_us),
                             IoOp::Write => {
@@ -599,13 +642,16 @@ impl IoRingEngine {
         if self.ioring.is_null() || !self.slots.iter().any(|s| s.in_flight) {
             return;
         }
+        // Cancel pending kernel I/Os before draining so Drop cannot free live DMA buffers.
+        unsafe {
+            let _ = CancelIoEx(self.file, None);
+        }
         let mut cqe = IORING_CQE::default();
-        let mut empty_waits = 0u32;
+        // Wait until cancelled slots drain; only stop early on a non-timeout error.
+        const HRESULT_WAIT_TIMEOUT: i32 = 0x8007_0102_u32 as i32;
         while self.slots.iter().any(|s| s.in_flight) {
             let mut sub = 0u32;
-            unsafe {
-                let _ = (self.api.submit_io_ring)(self.ioring, 1, 200, &mut sub);
-            }
+            let hr = unsafe { (self.api.submit_io_ring)(self.ioring, 1, 200, &mut sub) };
             let mut progressed = false;
             while unsafe { (self.api.pop_io_ring_completion)(self.ioring, &mut cqe) } == S_OK {
                 progressed = true;
@@ -614,11 +660,8 @@ impl IoRingEngine {
                     self.slots[slot].in_flight = false;
                 }
             }
-            if !progressed {
-                empty_waits += 1;
-                if empty_waits >= 25 {
-                    break;
-                }
+            if !progressed && hr.is_err() && hr.0 != HRESULT_WAIT_TIMEOUT {
+                break;
             }
         }
     }

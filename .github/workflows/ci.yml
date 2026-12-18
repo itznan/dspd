@@ -10,8 +10,8 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  check:
-    name: fmt / clippy / test
+  check-core:
+    name: Core CLI & API (fmt / clippy / test)
     runs-on: windows-latest
 
     steps:
@@ -30,7 +30,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
           restore-keys: ${{ runner.os }}-cargo-
 
       - name: Check formatting
@@ -41,3 +41,53 @@ jobs:
 
       - name: Run unit & integration tests
         run: cargo test --all-features
+
+  check-app:
+    name: Desktop App (tsc / eslint / vite / tauri clippy)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install Rust stable (with clippy)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Tauri Cargo dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            app/src-tauri/target
+          key: ${{ runner.os }}-tauri-${{ hashFiles('app/src-tauri/Cargo.lock', 'Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-tauri-
+
+      - name: Install frontend dependencies
+        working-directory: app
+        run: npm ci
+
+      - name: Typecheck
+        working-directory: app
+        run: npm run typecheck
+
+      - name: Lint
+        working-directory: app
+        run: npm run lint
+
+      - name: Build frontend
+        working-directory: app
+        run: npm run build
+
+      - name: Clippy (detached Tauri backend)
+        working-directory: app/src-tauri
+        run: cargo clippy --all-targets -- -D warnings

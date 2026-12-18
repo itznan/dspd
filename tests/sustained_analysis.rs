@@ -148,6 +148,27 @@ fn test_slc_cliff_detection_no_exhaustion() {
 }
 
 #[test]
+fn test_slc_cliff_detection_first_second_spike_does_not_trigger() {
+    let mut buckets = Vec::new();
+    let mut cumulative_bytes = 0u64;
+    for sec in 1..=8 {
+        let mb_s = if sec == 1 { 4000.0 } else { 1500.0 };
+        let bytes = (mb_s * 1_000_000.0) as u64;
+        cumulative_bytes += bytes;
+        buckets.push(SecondBucket {
+            second: sec,
+            bytes,
+            io_count: 1000,
+            mb_s,
+            p99_latency_us: 1000,
+            cumulative_gib: cumulative_bytes as f64 / (1024.0 * 1024.0 * 1024.0),
+        });
+    }
+    let analysis = analyze_sustained_buckets(&buckets);
+    assert!(analysis.slc_cliff_gib.is_none());
+}
+
+#[test]
 fn test_sustained_csv_and_json_serialization() {
     let drive = DriveInfo {
         letter: 'C',

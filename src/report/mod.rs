@@ -3,6 +3,7 @@
 
 pub mod csv;
 pub mod json;
+pub mod markdown;
 
 use serde::{Deserialize, Serialize};
 use windows::Win32::System::Com::CoTaskMemFree;

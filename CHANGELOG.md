@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-19
+### Added
+- Front-end-agnostic `dspd::api` layer (`BenchConfig`, `BenchEvent`, `CancelToken`, `preflight`, `run`, `export_report`, `sweep_orphans`) and live lock-free throughput probe (`LiveProbe`).
+- Markdown report generator (`src/report/markdown.rs`) and orphan benchmark file sweeper.
+- Detached Tauri v2 desktop app (`app/`) with React 19, TypeScript, Tailwind v4, Recharts, local latin Poppins & Geist Mono fonts, and `transitions.dev` animations across four tabs: **Benchmark**, **Sustained**, **Telemetry**, and **Reports**.
+- Automated CI/CD coverage and Windows installer publishing for both the CLI (`x86_64` / `arm64`) and Desktop GUI (NSIS `*-setup.exe` & MSI with SHA-256 checksums).
+
+### Fixed
+- `IoRingEngine::drain_in_flight()` now calls `CancelIoEx` and retries past `WAIT_TIMEOUT` before closing the ring or freeing DMA buffers; cached `IoRingApi::load()` via `OnceLock`.
+- `query_seek_penalty()` now validates `bytes_returned` so short descriptors cannot mislabel HDDs as SSDs.
+- Read-only benchmark passes skip RNG buffer fill (`AlignedBuffer::new_zeroed()`), thread-level CPU counters isolate the benchmark thread from WebView2/UI threads, and live progress sampling starts after buffer allocation.
+- Sustained SLC cliff detection requires a 3-second baseline using the prefix median to ignore noisy first-second spikes; wear estimation weights read-only and mixed stages accurately.
+- Removed redundant `package.homepage` warning from `Cargo.toml`.
+
 ## [0.2.0] - 2026-11-26
 ### Added
 - Windows 11 `IoRing` storage engine (`--engine ioring`) with runtime symbol resolution and Windows 10 IOCP fallback.

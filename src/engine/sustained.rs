@@ -175,9 +175,17 @@ pub fn analyze_sustained_buckets(buckets: &[SecondBucket]) -> SustainedAnalysis 
     let mut cliff_idx = None;
     let mut burst_speed = mean_speed;
 
-    for i in 1..buckets.len() {
-        // Average MB/s during the initial plateau leading up to index i
-        let cand_burst = throughputs[0..i].iter().sum::<f64>() / i as f64;
+    // Require at least 3 baseline samples when long enough and use median so a 1s spike cannot fake a cliff.
+    let min_baseline = if buckets.len() >= 6 { 3 } else { 1 };
+    let mut prefix: Vec<f64> = throughputs[0..min_baseline].to_vec();
+    for i in min_baseline..buckets.len() {
+        prefix.sort_by(f64::total_cmp);
+        let mid = prefix.len() / 2;
+        let cand_burst = if prefix.len() & 1 == 0 {
+            (prefix[mid - 1] + prefix[mid]) / 2.0
+        } else {
+            prefix[mid]
+        };
         let drop_threshold = cand_burst * (1.0 - 0.35);
 
         // Check for 3 consecutive seconds at or below the drop threshold
@@ -190,6 +198,7 @@ pub fn analyze_sustained_buckets(buckets: &[SecondBucket]) -> SustainedAnalysis 
             burst_speed = cand_burst;
             break;
         }
+        prefix.push(throughputs[i]);
     }
 
     let (slc_cliff_gib, cliff_drop_percent, sustained_speed_mb_s) = if let Some(idx) = cliff_idx {

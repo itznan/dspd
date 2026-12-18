@@ -73,6 +73,16 @@ pub struct IocpEngine {
 impl IocpEngine {
     /// Initialize a new IOCP engine for the given file handle and profile.
     pub fn new(file: HANDLE, file_size: u64, profile: &Profile) -> Result<Self> {
+        Self::new_for_io(file, file_size, profile, true)
+    }
+
+    /// Initialize an IOCP engine, skipping RNG buffer fill when `needs_write` is false.
+    pub fn new_for_io(
+        file: HANDLE,
+        file_size: u64,
+        profile: &Profile,
+        needs_write: bool,
+    ) -> Result<Self> {
         let qd = profile.queue_depth;
 
         // SAFETY: Calling CreateIoCompletionPort with INVALID_HANDLE_VALUE and None creates a new standalone IOCP.
@@ -92,7 +102,11 @@ impl IocpEngine {
         let max_bs = profile.block_size.max(profile.block_size_alt.unwrap_or(0)) as usize;
         let mut buffers = Vec::with_capacity(qd);
         for _ in 0..qd {
-            buffers.push(AlignedBuffer::new_random(max_bs)?);
+            buffers.push(if needs_write {
+                AlignedBuffer::new_random(max_bs)?
+            } else {
+                AlignedBuffer::new_zeroed(max_bs)?
+            });
         }
 
         // Pre-allocate OVERLAPPED structures pinned on heap for each queue slot.
@@ -118,13 +132,7 @@ impl IocpEngine {
         })
     }
 
-    /// Run one timed benchmark pass.
-    ///
-    /// - `duration_secs`: Total runtime of the pass (warmup + active measurement).
-    /// - `warmup_secs`: Duration at the start of the pass whose I/Os are discarded.
-    /// - `is_write`: `true` for `WriteFile`, `false` for `ReadFile` (used when `rw_mix` is None).
-    /// - `rw_mix`: Optional Read:Write ratio (e.g. 70:30) for mixed workloads.
-    /// - `cancelled`: Atomic flag set by Ctrl+C signal handler.
+    /// Run one timed benchmark pass (no live progress probe).
     pub fn run_pass(
         &mut self,
         duration_secs: u64,
@@ -132,6 +140,35 @@ impl IocpEngine {
         is_write: bool,
         rw_mix: Option<RwMix>,
         cancelled: &AtomicBool,
+    ) -> Result<PassResult> {
+        self.run_pass_probed(
+            duration_secs,
+            warmup_secs,
+            is_write,
+            rw_mix,
+            cancelled,
+            None,
+        )
+    }
+
+    /// Run one timed benchmark pass.
+    ///
+    /// - `duration_secs`: Total runtime of the pass (warmup + active measurement).
+    /// - `warmup_secs`: Duration at the start of the pass whose I/Os are discarded.
+    /// - `is_write`: `true` for `WriteFile`, `false` for `ReadFile` (used when `rw_mix` is None).
+    /// - `rw_mix`: Optional Read:Write ratio (e.g. 70:30) for mixed workloads.
+    /// - `cancelled`: Atomic flag set by Ctrl+C signal handler.
+    ///
+    /// When `probe` is provided, every completed I/O inside the measured window is also
+    /// recorded into it so a sampler thread can report live throughput.
+    pub fn run_pass_probed(
+        &mut self,
+        duration_secs: u64,
+        warmup_secs: u64,
+        is_write: bool,
+        rw_mix: Option<RwMix>,
+        cancelled: &AtomicBool,
+        probe: Option<&super::probe::LiveProbe>,
     ) -> Result<PassResult> {
         let mut result = PassResult::new()?;
         let qd = self.profile.queue_depth;
@@ -248,6 +285,9 @@ impl IocpEngine {
                 // Record throughput and latency only if inside the measured window (post-warmup).
                 if measuring && now_elapsed < pass_end {
                     let latency_us = qpc_elapsed_us(self.slots[slot_idx].issued_qpc, now_qpc);
+                    if let Some(p) = probe {
+                        p.record(bytes, latency_us);
+                    }
                     match self.slots[slot_idx].op {
                         IoOp::Read => {
                             result.record_read(bytes, latency_us);

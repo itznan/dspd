@@ -441,7 +441,8 @@ pub fn run_test_passes(
             && IoRingEngine::is_available()
             && (!needs_write || IoRingEngine::supports_writes());
         let pass_res = if use_ioring {
-            let mut engine = IoRingEngine::new(file_guard.0, test_size, profile)?;
+            let mut engine =
+                IoRingEngine::new_for_io(file_guard.0, test_size, profile, needs_write)?;
             engine.run_pass(
                 args.duration + args.warmup,
                 args.warmup,
@@ -450,7 +451,7 @@ pub fn run_test_passes(
                 &CANCELLED,
             )?
         } else {
-            let mut engine = IocpEngine::new(file_guard.0, test_size, profile)?;
+            let mut engine = IocpEngine::new_for_io(file_guard.0, test_size, profile, needs_write)?;
             engine.run_pass(
                 args.duration + args.warmup,
                 args.warmup,

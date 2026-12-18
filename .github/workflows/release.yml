@@ -2,8 +2,6 @@ name: Release
 
 on:
   push:
-    branches:
-      - main
     tags:
       - "v*"
   workflow_dispatch:
@@ -33,28 +31,25 @@ jobs:
           if ($cargoToml -match '(?m)^version\s*=\s*"([^"]+)"') {
             $baseVer = $matches[1]
           } else {
-            $baseVer = "0.2.0"
+            throw "Could not read version from Cargo.toml"
           }
 
           if ($env:GITHUB_REF_TYPE -eq "tag") {
             $releaseTag = $env:GITHUB_REF_NAME
             $ver = $releaseTag.TrimStart('v')
           } else {
-            # On branch push (e.g. main) or manual workflow_dispatch
-            $runNum = $env:GITHUB_RUN_NUMBER
-            $releaseTag = "v${baseVer}.${runNum}"
-            $ver = "${baseVer}.${runNum}"
+            $releaseTag = "v${baseVer}"
+            $ver = $baseVer
           }
 
-          Write-Host "Base Version: $baseVer"
-          Write-Host "Computed Release Tag: $releaseTag"
-          Write-Host "Computed Version: $ver"
+          Write-Host "Release Tag: $releaseTag"
+          Write-Host "Version: $ver"
 
           "release_tag=$releaseTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
-  build:
-    name: Build ${{ matrix.target }}
+  build-cli:
+    name: Build CLI (${{ matrix.target }})
     needs: prepare
     runs-on: windows-latest
     strategy:
@@ -79,7 +74,7 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-          key: ${{ runner.os }}-${{ matrix.target }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-${{ matrix.target }}-cargo-${{ hashFiles('Cargo.lock') }}
           restore-keys: ${{ runner.os }}-${{ matrix.target }}-cargo-
 
       - name: Build release executable
@@ -88,7 +83,7 @@ jobs:
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
 
-      - name: Package artifact & generate SHA256 checksum
+      - name: Package portable archive & generate SHA256 checksum
         shell: pwsh
         run: |
           $tag    = "${{ needs.prepare.outputs.release_tag }}"
@@ -102,9 +97,8 @@ jobs:
           Compress-Archive -Path $dir -DestinationPath $zip -Force
           $hash = (Get-FileHash -Path $zip -Algorithm SHA256).Hash.ToLower()
           "${hash}  ${zip}" | Out-File -Encoding ascii "${zip}.sha256"
-          Write-Host "Created release bundle: $zip (SHA256: $hash)"
 
-      - name: Build Windows Setup Installer
+      - name: Build Windows Setup Installer (CLI)
         shell: pwsh
         run: |
           $ver = "${{ needs.prepare.outputs.version }}"
@@ -127,9 +121,8 @@ jobs:
           if (-not (Test-Path $setupFile)) { throw "Expected installer not found at $setupFile" }
           $hash = (Get-FileHash -Path $setupFile -Algorithm SHA256).Hash.ToLower()
           "${hash}  $(Split-Path $setupFile -Leaf)" | Out-File -Encoding ascii "${setupFile}.sha256"
-          Write-Host "Created Windows Installer: $setupFile (SHA256: $hash)"
 
-      - name: Stage build artifacts
+      - name: Stage CLI artifacts
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
@@ -139,16 +132,74 @@ jobs:
           Copy-Item "installer/Output/*.sha256" -Destination dist/
           Get-ChildItem -Path dist | Format-Table Name, Length
 
-      - name: Upload build artifacts
+      - name: Upload CLI artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: release-assets-${{ matrix.target }}
+          name: release-assets-cli-${{ matrix.target }}
           path: dist/*
+          if-no-files-found: error
+
+  build-gui:
+    name: Build Desktop GUI (x86_64-pc-windows-msvc)
+    needs: prepare
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Tauri Cargo dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            app/src-tauri/target
+          key: ${{ runner.os }}-tauri-release-${{ hashFiles('app/src-tauri/Cargo.lock', 'Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-tauri-release-
+
+      - name: Install frontend dependencies
+        working-directory: app
+        run: npm ci
+
+      - name: Build Tauri desktop installers (NSIS & MSI)
+        working-directory: app
+        run: npm run tauri build
+
+      - name: Stage GUI artifacts & generate SHA256 checksums
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-gui | Out-Null
+          $nsis = Get-ChildItem "app/src-tauri/target/release/bundle/nsis/*-setup.exe"
+          $msi  = Get-ChildItem "app/src-tauri/target/release/bundle/msi/*.msi"
+          foreach ($f in @($nsis) + @($msi)) {
+            $dest = Join-Path "dist-gui" $f.Name
+            Copy-Item $f.FullName -Destination $dest
+            $hash = (Get-FileHash -Path $dest -Algorithm SHA256).Hash.ToLower()
+            "${hash}  $($f.Name)" | Out-File -Encoding ascii "${dest}.sha256"
+          }
+          Get-ChildItem -Path dist-gui | Format-Table Name, Length
+
+      - name: Upload GUI artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-assets-gui-x86_64
+          path: dist-gui/*
           if-no-files-found: error
 
   publish:
     name: Publish Release
-    needs: [prepare, build]
+    needs: [prepare, build-cli, build-gui]
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -167,8 +218,8 @@ jobs:
           Get-ChildItem -Path release-assets | Format-Table Name, Length
           $files = Get-ChildItem -Path release-assets -File
           Write-Host "Total assets downloaded: $($files.Count)"
-          if ($files.Count -lt 8) {
-            throw "Expected at least 8 release assets (2 zips, 2 zip sha256s, 2 exes, 2 exe sha256s), found $($files.Count)"
+          if ($files.Count -lt 12) {
+            throw "Expected at least 12 release assets (CLI x64/arm64 + GUI NSIS/MSI + checksums), found $($files.Count)"
           }
 
       - name: Publish GitHub Release

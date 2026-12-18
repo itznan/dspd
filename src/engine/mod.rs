@@ -5,6 +5,7 @@ pub mod buffers;
 pub mod cpu;
 pub mod iocp;
 pub mod ioring;
+pub mod probe;
 pub mod profile;
 pub mod qpc;
 pub mod stats;

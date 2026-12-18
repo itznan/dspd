@@ -327,6 +327,31 @@ dspd domain workload presets:
 
 ---
 
+## Desktop App & Repository Layout
+
+`dspd` ships both the single-binary CLI and a detached Tauri v2 desktop app sharing the same Rust benchmark engines via `dspd::api`:
+
+```text
+dspd/
+├── src/                  # Core Rust library, CLI, benchmark engines, telemetry & API layer
+├── tests/                # Unit & live Windows integration tests
+├── installer/            # Inno Setup script for the CLI Windows installer
+├── app/                  # Detached Tauri v2 desktop app (React, TypeScript, Tailwind v4, Recharts)
+│   ├── src/              # 4 tabs: Benchmark, Sustained, Telemetry, Reports + transitions.dev CSS
+│   └── src-tauri/        # Detached Cargo workspace, IPC commands, icons & NSIS/MSI bundling
+└── .github/workflows/    # Automated CI (core + app) and tagged Release (CLI + GUI + SHA-256)
+```
+
+Build the desktop app locally on Windows:
+
+```powershell
+cd app
+npm ci
+npm run tauri build
+```
+
+---
+
 ## Architecture & Design
 
 - **Zero-Allocation I/O Hot Loop**: Pre-allocates page-aligned `VirtualAlloc` buffers (filled with non-compressible `Xoshiro256PlusPlus` entropy) and pinned `OVERLAPPED` slots before the pass starts.

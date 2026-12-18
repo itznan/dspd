@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 itznan
 
+pub mod api;
 pub mod cli;
 pub mod drives;
 pub mod engine;

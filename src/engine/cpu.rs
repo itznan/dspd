@@ -8,13 +8,13 @@ use serde::{Deserialize, Serialize};
 use windows::core::BOOL;
 use windows::Win32::Foundation::{FILETIME, HANDLE};
 use windows::Win32::System::Threading::{
-    GetCurrentProcess, GetCurrentThread, GetProcessTimes, SetThreadAffinityMask, SetThreadPriority,
+    GetCurrentThread, GetThreadTimes, SetThreadAffinityMask, SetThreadPriority,
     THREAD_PRIORITY_HIGHEST,
 };
 
 #[link(name = "kernel32")]
 extern "system" {
-    fn QueryProcessCycleTime(ProcessHandle: HANDLE, CycleTime: *mut u64) -> BOOL;
+    fn QueryThreadCycleTime(ThreadHandle: HANDLE, CycleTime: *mut u64) -> BOOL;
 }
 
 /// CPU telemetry snapshot taken at the start or end of the active measurement window.
@@ -26,7 +26,7 @@ pub struct CpuSnapshot {
 }
 
 impl CpuSnapshot {
-    /// Take an instantaneous snapshot of process times and CPU cycle counter.
+    /// Take an instantaneous snapshot of the calling thread's times and CPU cycle counter.
     pub fn take() -> Self {
         let mut creation = FILETIME::default();
         let mut exit = FILETIME::default();
@@ -35,9 +35,9 @@ impl CpuSnapshot {
         let mut cycle_time = 0u64;
 
         unsafe {
-            let process = GetCurrentProcess();
-            let _ = GetProcessTimes(process, &mut creation, &mut exit, &mut kernel, &mut user);
-            let _ = QueryProcessCycleTime(process, &mut cycle_time);
+            let thread = GetCurrentThread();
+            let _ = GetThreadTimes(thread, &mut creation, &mut exit, &mut kernel, &mut user);
+            let _ = QueryThreadCycleTime(thread, &mut cycle_time);
         }
 
         let user_time_100ns = ((user.dwHighDateTime as u64) << 32) | (user.dwLowDateTime as u64);

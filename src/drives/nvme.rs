@@ -336,6 +336,12 @@ impl NvmeThermalMonitor {
         })
     }
 
+    /// Latest `(current_temp_c, peak_temp_c)` seen by the background poller.
+    pub fn current(&self) -> (i32, i32) {
+        let s = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        (s.end_temp_c, s.peak_temp_c)
+    }
+
     /// Sample telemetry on demand (e.g. between benchmark stages).
     pub fn sample(&self) {
         if let Ok(handle) = open_telemetry_handle(self.letter) {

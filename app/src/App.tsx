@@ -1,0 +1,749 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  Activity,
+  FileText,
+  Flame,
+  Gauge,
+  HardDrive,
+  RefreshCw,
+  Trash2,
+} from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import {
+  BenchmarkTab,
+  type StandardRunState,
+} from '@/components/BenchmarkTab'
+import {
+  SustainedTab,
+  type SustainedRunState,
+} from '@/components/SustainedTab'
+import { TelemetryTab } from '@/components/TelemetryTab'
+import { ReportsTab } from '@/components/ReportsTab'
+import { WearDialog } from '@/components/WearDialog'
+import { formatBytes, tempTone } from '@/lib/format'
+import { api } from '@/lib/ipc'
+import type {
+  BenchConfig,
+  BenchEvent,
+  DriveSummary,
+  Preflight,
+  ProfileInfo,
+  SavedReport,
+  SmartSnapshot,
+  TempPoint,
+} from '@/lib/types'
+
+const STORAGE_KEY = 'dspd.savedReports.v1'
+const MAX_SAVED_REPORTS = 50
+const MAX_LIVE_SAMPLES = 240
+const MAX_TEMP_POINTS = 120
+
+const INITIAL_STD: StandardRunState = {
+  status: 'idle',
+  stageLabel: '',
+  stageIndex: 0,
+  totalStages: 0,
+  pass: 0,
+  passes: 0,
+  progressPct: 0,
+  phase: 'preparing',
+  samples: [],
+  rows: [],
+  notes: [],
+  warnings: [],
+  error: null,
+  lastTempC: null,
+}
+
+const INITIAL_SUS: SustainedRunState = {
+  status: 'idle',
+  elapsedSecs: 0,
+  cumulativeGib: 0,
+  targetGib: 0,
+  lastMbS: 0,
+  lastTempC: null,
+  samples: [],
+  result: null,
+  warnings: [],
+  notes: [],
+  error: null,
+}
+
+function loadReports(): SavedReport[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+function clockLabel(): string {
+  return new Date().toTimeString().slice(0, 8)
+}
+
+export function App() {
+  const [tab, setTab] = useState('benchmark')
+  const [drives, setDrives] = useState<DriveSummary[]>([])
+  const [profiles, setProfiles] = useState<ProfileInfo[]>([])
+  const [includeRemovable, setIncludeRemovable] = useState(false)
+  const [smart, setSmart] = useState<SmartSnapshot | null>(null)
+  const [autoPoll, setAutoPoll] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
+  const [tempByDrive, setTempByDrive] = useState<Record<string, TempPoint[]>>({})
+  const [toast, setToast] = useState<{ msg: string; isError?: boolean }>({
+    msg: '',
+  })
+  const [toastOpen, setToastOpen] = useState(false)
+  const tabsListRef = useRef<HTMLDivElement | null>(null)
+  const pillRef = useRef<HTMLSpanElement | null>(null)
+  const pillInitRef = useRef(false)
+
+  const [config, setConfig] = useState<BenchConfig>({
+    drive: 'C',
+    mode: 'standard',
+    profile: null,
+    custom: null,
+    size: '1GiB',
+    passes: 3,
+    durationSecs: 5,
+    warmupSecs: 1,
+    engine: 'iocp',
+    rwMix: null,
+    affinity: null,
+    sustainedSize: '50',
+    sustainedDurationSecs: null,
+    acknowledgeWear: false,
+  })
+
+  const [preflight, setPreflight] = useState<Preflight | null>(null)
+  const [running, setRunning] = useState(false)
+  const [activeMode, setActiveMode] = useState<'standard' | 'sustained' | null>(
+    null,
+  )
+  const [stdState, setStdState] = useState<StandardRunState>(INITIAL_STD)
+  const [susState, setSusState] = useState<SustainedRunState>(INITIAL_SUS)
+  const [reports, setReports] = useState<SavedReport[]>(loadReports)
+  const [wearModalMode, setWearModalMode] = useState<
+    'standard' | 'sustained' | null
+  >(null)
+
+  const toastTimer = useRef<number | null>(null)
+  const notify = useCallback((msg: string, isError = false) => {
+    setToast({ msg, isError })
+    setToastOpen(true)
+    if (toastTimer.current) window.clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setToastOpen(false), 4000)
+  }, [])
+
+  // Sliding tabs pill (transitions.dev 16-tabs-sliding.md)
+  const syncPill = useCallback((animate: boolean) => {
+    const bar = tabsListRef.current
+    const pill = pillRef.current
+    if (!bar || !pill) return
+    const active = bar.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (!active) return
+    if (!animate) {
+      const prev = pill.style.transition
+      pill.style.transition = 'none'
+      pill.style.transform = `translateX(${active.offsetLeft}px)`
+      pill.style.width = `${active.offsetWidth}px`
+      void pill.offsetWidth
+      pill.style.transition = prev
+    } else {
+      pill.style.transform = `translateX(${active.offsetLeft}px)`
+      pill.style.width = `${active.offsetWidth}px`
+    }
+  }, [])
+
+  useLayoutEffect(() => {
+    syncPill(pillInitRef.current)
+    pillInitRef.current = true
+  }, [tab, reports.length, syncPill])
+
+  useEffect(() => {
+    const onResize = () => syncPill(false)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [syncPill])
+
+  const pushTemp = useCallback((letter: string, tempC: number) => {
+    const pt = { time: clockLabel(), tempC }
+    setTempByDrive((prev) => {
+      const next = [...(prev[letter] ?? []), pt].slice(-MAX_TEMP_POINTS)
+      return { ...prev, [letter]: next }
+    })
+  }, [])
+
+  const refreshDrives = useCallback(
+    async (withRemovable: boolean) => {
+      setRefreshing(true)
+      try {
+        const list = await api.listDrives(withRemovable)
+        setDrives(list)
+        if (list.length > 0 && !list.some((d) => d.letter === config.drive)) {
+          setConfig((c) => ({ ...c, drive: list[0].letter }))
+        }
+      } catch (e) {
+        notify(`Drive scan failed: ${String(e)}`, true)
+      } finally {
+        setRefreshing(false)
+      }
+    },
+    [config.drive, notify],
+  )
+
+  const refreshSmart = useCallback(
+    async (letter: string) => {
+      try {
+        const snap = await api.driveSmart(letter)
+        setSmart(snap)
+        if (snap) pushTemp(letter, snap.tempC)
+      } catch {
+        setSmart(null)
+      }
+    },
+    [pushTemp],
+  )
+
+  // Initial load: profiles + drives
+  useEffect(() => {
+    api
+      .listProfiles()
+      .then(setProfiles)
+      .catch((e) => notify(`Failed to load profiles: ${String(e)}`, true))
+    api
+      .listDrives(false)
+      .then((list) => {
+        setDrives(list)
+        if (list.length > 0) {
+          setConfig((c) =>
+            list.some((d) => d.letter === c.drive)
+              ? c
+              : { ...c, drive: list[0].letter },
+          )
+        }
+      })
+      .catch((e) => notify(`Drive scan failed: ${String(e)}`, true))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Refresh SMART when selected drive changes
+  useEffect(() => {
+    if (!config.drive) return
+    void refreshSmart(config.drive)
+  }, [config.drive, refreshSmart])
+
+  // Optional 2s auto-poll when on Telemetry tab or toggle enabled
+  useEffect(() => {
+    if (!autoPoll || !config.drive) return
+    const id = window.setInterval(() => {
+      void refreshSmart(config.drive)
+    }, 2000)
+    return () => window.clearInterval(id)
+  }, [autoPoll, config.drive, refreshSmart])
+
+  // Debounced preflight check matching active tab mode
+  const effectiveMode: 'standard' | 'sustained' =
+    tab === 'sustained' ? 'sustained' : 'standard'
+
+  useEffect(() => {
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      api
+        .preflight({ ...config, mode: effectiveMode })
+        .then((res) => {
+          if (!cancelled) setPreflight(res)
+        })
+        .catch(() => {
+          if (!cancelled) setPreflight(null)
+        })
+    }, 180)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [config, effectiveMode])
+
+  // Persist reports
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(reports))
+    } catch {
+      // Ignore quota errors in WebView storage.
+    }
+  }, [reports])
+
+  const updateConfig = useCallback((patch: Partial<BenchConfig>) => {
+    setConfig((prev) => ({ ...prev, ...patch }))
+  }, [])
+
+  const saveReport = useCallback(
+    (report: SavedReport['report'], markdown: string) => {
+      const entry: SavedReport = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        report,
+        markdown,
+      }
+      setReports((prev) => [entry, ...prev].slice(0, MAX_SAVED_REPORTS))
+    },
+    [],
+  )
+
+  const runSession = useCallback(
+    async (mode: 'standard' | 'sustained') => {
+      const runCfg: BenchConfig = {
+        ...config,
+        mode,
+        acknowledgeWear: true,
+      }
+
+      setRunning(true)
+      setActiveMode(mode)
+      if (mode === 'standard') {
+        setStdState({ ...INITIAL_STD, status: 'starting' })
+      } else {
+        setSusState({ ...INITIAL_SUS, status: 'allocating' })
+      }
+
+      const handleEvent = (ev: BenchEvent) => {
+        switch (ev.type) {
+          case 'started':
+            if (ev.sustained) {
+              setSusState((s) => ({ ...s, status: 'running' }))
+            } else {
+              setStdState((s) => ({
+                ...s,
+                status: 'running',
+                totalStages: ev.totalStages,
+                passes: ev.passes,
+              }))
+            }
+            break
+
+          case 'preparing': {
+            const pct =
+              ev.totalMib > 0 ? (ev.doneMib / ev.totalMib) * 100 : 0
+            setStdState((s) => ({
+              ...s,
+              phase: 'preparing',
+              stageLabel: `Preparing ${ev.doneMib}/${ev.totalMib} MiB`,
+              progressPct: pct,
+            }))
+            break
+          }
+
+          case 'stageStart':
+            setStdState((s) => ({
+              ...s,
+              stageIndex: ev.stageIndex,
+              totalStages: ev.totalStages,
+              pass: ev.pass,
+              passes: ev.passes,
+              stageLabel: `${ev.profile} · ${ev.direction}`,
+              phase: 'warmup',
+              samples: [],
+            }))
+            break
+
+          case 'progress': {
+            if (ev.tempC != null) pushTemp(runCfg.drive, ev.tempC)
+            setStdState((s) => {
+              const totalUnits = Math.max(1, s.totalStages * s.passes)
+              const doneUnits = ev.stageIndex * s.passes + (ev.pass - 1)
+              const passFrac =
+                ev.passSecs > 0 ? Math.min(1, ev.elapsedSecs / ev.passSecs) : 0
+              const progressPct = ((doneUnits + passFrac) / totalUnits) * 100
+              const samples = [
+                ...s.samples,
+                {
+                  t: ev.elapsedSecs,
+                  mbS: ev.mbS,
+                  iops: ev.iops,
+                  avgLatUs: ev.avgLatUs,
+                  tempC: ev.tempC,
+                  phase: ev.phase,
+                },
+              ].slice(-MAX_LIVE_SAMPLES)
+              return {
+                ...s,
+                phase: ev.phase,
+                progressPct,
+                lastTempC: ev.tempC ?? s.lastTempC,
+                samples,
+              }
+            })
+            break
+          }
+
+          case 'stageDone':
+            setStdState((s) => ({ ...s, rows: [...s.rows, ev.row] }))
+            break
+
+          case 'sustainedProgress':
+            if (ev.tempC != null) pushTemp(runCfg.drive, ev.tempC)
+            setSusState((s) => ({
+              ...s,
+              status: 'running',
+              elapsedSecs: ev.elapsedSecs,
+              cumulativeGib: ev.cumulativeGib,
+              targetGib: ev.targetGib,
+              lastMbS: ev.mbS,
+              lastTempC: ev.tempC ?? s.lastTempC,
+              samples: [
+                ...s.samples,
+                {
+                  elapsedSecs: ev.elapsedSecs,
+                  cumulativeGib: ev.cumulativeGib,
+                  targetGib: ev.targetGib,
+                  mbS: ev.mbS,
+                  tempC: ev.tempC,
+                },
+              ],
+            }))
+            break
+
+          case 'note':
+            if (mode === 'standard') {
+              setStdState((s) => ({ ...s, notes: [...s.notes, ev.message] }))
+            } else {
+              setSusState((s) => ({ ...s, notes: [...s.notes, ev.message] }))
+            }
+            break
+
+          case 'warning':
+            if (mode === 'standard') {
+              setStdState((s) => ({
+                ...s,
+                warnings: [...s.warnings, ev.message],
+              }))
+            } else {
+              setSusState((s) => ({
+                ...s,
+                warnings: [...s.warnings, ev.message],
+              }))
+            }
+            break
+
+          case 'finished':
+            saveReport(ev.report, ev.markdown)
+            if (mode === 'standard') {
+              setStdState((s) => ({
+                ...s,
+                status: 'complete',
+                progressPct: 100,
+              }))
+            } else {
+              setSusState((s) => ({
+                ...s,
+                status: 'complete',
+                result: ev.report.sustained ?? null,
+                cumulativeGib:
+                  ev.report.sustained?.total_gib_written ?? s.cumulativeGib,
+              }))
+            }
+            setRunning(false)
+            setActiveMode(null)
+            notify('Run complete — report saved.')
+            void refreshSmart(runCfg.drive)
+            void refreshDrives(includeRemovable)
+            break
+
+          case 'cancelled':
+            if (mode === 'standard') {
+              setStdState((s) => ({ ...s, status: 'cancelled' }))
+            } else {
+              setSusState((s) => ({ ...s, status: 'cancelled' }))
+            }
+            setRunning(false)
+            setActiveMode(null)
+            notify('Benchmark cancelled.')
+            void refreshDrives(includeRemovable)
+            break
+
+          case 'error':
+            if (mode === 'standard') {
+              setStdState((s) => ({ ...s, status: 'error', error: ev.message }))
+            } else {
+              setSusState((s) => ({ ...s, status: 'error', error: ev.message }))
+            }
+            setRunning(false)
+            setActiveMode(null)
+            notify(ev.message, true)
+            void refreshDrives(includeRemovable)
+            break
+        }
+      }
+
+      try {
+        await api.startBenchmark(runCfg, handleEvent)
+      } catch (e) {
+        const msg = String(e)
+        if (mode === 'standard') {
+          setStdState((s) => ({ ...s, status: 'error', error: msg }))
+        } else {
+          setSusState((s) => ({ ...s, status: 'error', error: msg }))
+        }
+        setRunning(false)
+        setActiveMode(null)
+        notify(msg, true)
+      }
+    },
+    [
+      config,
+      includeRemovable,
+      notify,
+      pushTemp,
+      refreshDrives,
+      refreshSmart,
+      saveReport,
+    ],
+  )
+
+  const handleCancel = useCallback(async () => {
+    try {
+      await api.cancelBenchmark()
+    } catch (e) {
+      notify(`Failed to cancel: ${String(e)}`, true)
+    }
+  }, [notify])
+
+  const handleSweep = useCallback(async () => {
+    try {
+      const removed = await api.sweepOrphans()
+      notify(
+        removed.length === 0
+          ? 'No orphaned test files found.'
+          : `Removed ${removed.length} orphaned test file(s).`,
+      )
+    } catch (e) {
+      notify(`Sweep failed: ${String(e)}`, true)
+    }
+  }, [notify])
+
+  const selectedDrive = drives.find((d) => d.letter === config.drive) ?? null
+  const tone = tempTone(smart?.tempC ?? null)
+
+  return (
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
+      {/* Top wireframe bar */}
+      <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur">
+        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2">
+              <div className="flex h-6 w-6 items-center justify-center rounded border border-zinc-700 bg-zinc-950 font-mono text-[10px] font-bold text-zinc-100">
+                ds
+              </div>
+              <span className="font-mono text-sm font-semibold tracking-tight text-foreground">
+                dspd
+              </span>
+              <span className="font-mono text-[10px] text-zinc-500">v0.3.0</span>
+            </div>
+
+            <div className="h-4 w-px bg-border" />
+
+            <Tabs value={tab} onValueChange={setTab}>
+              <TabsList ref={tabsListRef}>
+                <span ref={pillRef} className="t-tabs-pill" aria-hidden="true" />
+                <TabsTrigger value="benchmark">
+                  <Gauge className="h-3.5 w-3.5" />
+                  Benchmark
+                </TabsTrigger>
+                <TabsTrigger value="sustained">
+                  <Flame className="h-3.5 w-3.5" />
+                  Sustained
+                </TabsTrigger>
+                <TabsTrigger value="telemetry">
+                  <Activity className="h-3.5 w-3.5" />
+                  Telemetry
+                </TabsTrigger>
+                <TabsTrigger value="reports">
+                  <FileText className="h-3.5 w-3.5" />
+                  Reports
+                  {reports.length > 0 && (
+                    <span className="ml-0.5 rounded bg-zinc-800 px-1 font-mono text-[9px] text-zinc-300 tabular-nums">
+                      {reports.length}
+                    </span>
+                  )}
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              <HardDrive className="h-3.5 w-3.5 text-muted-foreground" />
+              <Select
+                disabled={running}
+                value={config.drive}
+                onValueChange={(val) => updateConfig({ drive: val })}
+              >
+                <SelectTrigger className="h-7 w-[220px] font-mono text-[11px]">
+                  <SelectValue placeholder="Select drive" />
+                </SelectTrigger>
+                <SelectContent>
+                  {drives.map((d) => (
+                    <SelectItem
+                      key={d.letter}
+                      value={d.letter}
+                      className="font-mono text-[11px]"
+                    >
+                      {d.letter}: {d.model} ({formatBytes(d.freeBytes)})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {smart && (
+              <Badge
+                variant={
+                  tone === 'crit'
+                    ? 'destructive'
+                    : tone === 'warn'
+                      ? 'warning'
+                      : 'outline'
+                }
+                className="h-7 px-2"
+              >
+                {smart.tempC}°C
+              </Badge>
+            )}
+
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7"
+              title="Refresh drives"
+              disabled={refreshing}
+              onClick={() => {
+                void refreshDrives(includeRemovable)
+                void refreshSmart(config.drive)
+              }}
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
+              />
+            </Button>
+
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7"
+              title="Sweep orphaned test files"
+              disabled={running}
+              onClick={() => void handleSweep()}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main workspace */}
+      <main className="mx-auto w-full max-w-[1400px] flex-1 p-4">
+        <Tabs value={tab} onValueChange={setTab}>
+          <TabsContent value="benchmark">
+            <BenchmarkTab
+              config={config}
+              onChange={updateConfig}
+              profiles={profiles}
+              preflight={effectiveMode === 'standard' ? preflight : null}
+              running={running}
+              activeMode={activeMode}
+              state={stdState}
+              onStart={() => setWearModalMode('standard')}
+              onCancel={() => void handleCancel()}
+            />
+          </TabsContent>
+
+          <TabsContent value="sustained">
+            <SustainedTab
+              config={config}
+              onChange={updateConfig}
+              preflight={effectiveMode === 'sustained' ? preflight : null}
+              running={running}
+              activeMode={activeMode}
+              state={susState}
+              onStart={() => setWearModalMode('sustained')}
+              onCancel={() => void handleCancel()}
+            />
+          </TabsContent>
+
+          <TabsContent value="telemetry">
+            <TelemetryTab
+              drives={drives}
+              selectedDrive={config.drive}
+              onSelectDrive={(letter) => updateConfig({ drive: letter })}
+              includeRemovable={includeRemovable}
+              onToggleRemovable={(checked) => {
+                setIncludeRemovable(checked)
+                void refreshDrives(checked)
+              }}
+              smart={smart}
+              autoPoll={autoPoll}
+              onToggleAutoPoll={setAutoPoll}
+              tempHistory={tempByDrive[config.drive] ?? []}
+              onRefresh={() => {
+                void refreshDrives(includeRemovable)
+                void refreshSmart(config.drive)
+              }}
+              refreshing={refreshing}
+            />
+          </TabsContent>
+
+          <TabsContent value="reports">
+            <ReportsTab
+              reports={reports}
+              onDelete={(id) =>
+                setReports((prev) => prev.filter((r) => r.id !== id))
+              }
+              onNotify={notify}
+            />
+          </TabsContent>
+        </Tabs>
+      </main>
+
+      {/* Toast (transitions.dev 22-toast.md) */}
+      <div
+        role="status"
+        aria-live="polite"
+        className={`t-toast fixed bottom-4 right-4 z-50 rounded-md border px-3.5 py-2 font-mono text-xs shadow-xl ${
+          toastOpen ? 'is-open' : ''
+        } ${
+          toast.isError
+            ? 'border-red-500/40 bg-red-950/90 text-red-200'
+            : 'border-zinc-700 bg-popover text-zinc-200'
+        }`}
+      >
+        {toast.msg}
+      </div>
+
+      <WearDialog
+        open={wearModalMode != null}
+        onOpenChange={(open) => {
+          if (!open) setWearModalMode(null)
+        }}
+        drive={selectedDrive}
+        estimatedWriteGib={preflight?.estimatedWriteGib ?? 0}
+        mode={wearModalMode ?? 'standard'}
+        onConfirm={() => {
+          const mode = wearModalMode
+          setWearModalMode(null)
+          if (mode) void runSession(mode)
+        }}
+      />
+    </div>
+  )
+}
