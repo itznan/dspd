@@ -1,14 +1,42 @@
-# dspd
+<p align="center"><img src="docs/images/icon.png" width="96" alt="dspd logo"></p>
+<h1 align="center">dspd</h1>
+<p align="center">Fast, safe, single-binary disk benchmarking and storage telemetry for Windows, written in Rust.</p>
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![CI](https://github.com/itznan/dspd/actions/workflows/ci.yml/badge.svg)](https://github.com/itznan/dspd/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/release-latest-brightgreen.svg)](https://github.com/itznan/dspd/releases/latest)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20(x64%20%7C%20ARM64)-0078D6.svg)](https://github.com/itznan/dspd/releases/latest)
-[![Rust](https://img.shields.io/badge/rust-1.88%2B-orange.svg)](Cargo.toml)
-
-> Fast, safe, single-binary disk benchmarking and storage telemetry for Windows, written in Rust.
+<p align="center">
+  <a href="https://github.com/itznan/dspd/releases/latest"><img src="https://img.shields.io/badge/download-latest-success.svg" alt="Download"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
+  <a href="https://github.com/itznan/dspd/actions/workflows/ci.yml"><img src="https://github.com/itznan/dspd/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/itznan/dspd/releases/latest"><img src="https://img.shields.io/badge/release-latest-brightgreen.svg" alt="Release"></a>
+  <a href="https://github.com/itznan/dspd/releases/latest"><img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20(x64%20%7C%20ARM64)-0078D6.svg" alt="Platform"></a>
+  <a href="Cargo.toml"><img src="https://img.shields.io/badge/rust-1.88%2B-orange.svg" alt="Rust"></a>
+</p>
 
 **dspd** is an open-source Windows storage benchmark and telemetry suite built from scratch in Rust. It features native Win32 I/O Completion Port (IOCP) and Windows 11 `IoRing` storage engines, direct unbuffered page-aligned I/O, CPU cycle efficiency accounting, NVMe SMART thermal health polling, and sustained write pseudo-SLC cache cliff analysis.
+
+---
+
+## Desktop App
+
+The detached Tauri v2 desktop app provides a monochrome instrument UI over the same Rust engines: live benchmark charts, NVMe drive telemetry, sustained SLC cache cliff profiling, one-click Markdown/JSON/CSV report export, and built-in signed updates from GitHub Releases.
+
+### Install the desktop app
+
+1. Download `dspd_0.3.2_x64-setup.exe` (or the latest version) from [GitHub Releases](https://github.com/itznan/dspd/releases/latest).
+2. Run the installer — it installs `dspd` with Start Menu shortcuts and includes a standard uninstaller.
+3. **Note:** Windows SmartScreen may show a warning because the installer is not code-signed with an EV/OV certificate. Click **More info → Run anyway** if you trust the release.
+4. Once installed, the app checks GitHub Releases for signed updates automatically (and from the header **Check for updates** button).
+
+### Build the desktop app from source
+
+```powershell
+cd app
+npm install
+npm run tauri build
+```
+
+Output installers on Windows:
+- **NSIS (`*-setup.exe` with uninstaller):** `app\src-tauri\target\release\bundle\nsis\dspd_0.3.2_x64-setup.exe`
+- **MSI:** `app\src-tauri\target\release\bundle\msi\dspd_0.3.2_x64_en-US.msi`
 
 ---
 
