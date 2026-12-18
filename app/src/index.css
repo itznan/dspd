@@ -4,6 +4,14 @@
   --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
+  --color-shell-backdrop: var(--shell-backdrop);
+  --color-frame: var(--frame);
+  --color-frame-ink: var(--frame-ink);
+  --color-frame-muted: var(--frame-muted);
+  --color-cavity: var(--cavity);
+  --color-cavity-raised: var(--cavity-raised);
+  --color-cavity-line: var(--cavity-line);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -26,33 +34,50 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
+  --radius-frame: 28px;
+  --radius-cavity: 20px;
+  --radius-inner: 14px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
 }
 
 :root {
-  --background: #09090b;
+  /* Reference polarity: matte dark backdrop -> light #e4e4e7 frame -> deep #1c1c1e bento cavities */
+  --shell-backdrop: #0b0b0d;
+  --frame: #e4e4e7;
+  --frame-ink: #18181b;
+  --frame-muted: #52525b;
+  --cavity: #1b1b1e;
+  --cavity-raised: #242428;
+  --cavity-line: #2e2e33;
+
+  --background: #141416;
   --foreground: #f4f4f5;
-  --card: #0e0e11;
+  --card: #1b1b1e;
   --card-foreground: #f4f4f5;
-  --popover: #111115;
+  --popover: #1b1b1e;
   --popover-foreground: #f4f4f5;
-  --primary: #f4f4f5;
-  --primary-foreground: #09090b;
-  --secondary: #18181b;
+  --primary: #e4e4e7;
+  --primary-foreground: #141416;
+  --secondary: #242428;
   --secondary-foreground: #e4e4e7;
-  --muted: #141418;
+  --muted: #202024;
   --muted-foreground: #a1a1aa;
-  --accent: #1c1c21;
+  --accent: #2a2a2f;
   --accent-foreground: #fafafa;
   --destructive: #ef4444;
   --destructive-foreground: #fef2f2;
   --warning: #f59e0b;
   --warning-foreground: #18181b;
-  --border: #27272a;
-  --input: #27272a;
+  --border: #2e2e33;
+  --input: #2e2e33;
   --ring: #71717a;
+
+  /* Proportional frame gap so corners & gutters scale cohesively across window sizes */
+  --bento-gap: clamp(8px, 0.9vw, 12px);
+  --frame-radius: clamp(22px, 2.2vw, 30px);
+  --cavity-radius: clamp(16px, 1.55vw, 22px);
 }
 
 * {
@@ -63,23 +88,52 @@ html,
 body,
 #root {
   height: 100%;
-  background-color: var(--background);
+  background-color: var(--shell-backdrop);
   color: var(--foreground);
   font-family: var(--font-sans);
 }
 
-/* Crisp thin scrollbars matching wireframe aesthetic */
+/* Signature bento outer frame */
+.bento-frame {
+  background-color: var(--frame);
+  border-radius: var(--frame-radius);
+  padding: var(--bento-gap);
+  color: var(--frame-ink);
+}
+
+/* Deep charcoal rounded bento cavity */
+.bento-cavity {
+  background-color: var(--cavity);
+  border-radius: var(--cavity-radius);
+  color: var(--foreground);
+}
+
+/* Light pill chip sitting inside dark cavities (echoes white capsules in reference) */
+.cavity-pill {
+  background-color: var(--frame);
+  color: var(--frame-ink);
+  border-radius: 9999px;
+}
+
+/* Dark capsule control sitting on the light frame (echoes thick dark bars in reference) */
+.frame-pill {
+  background-color: var(--cavity);
+  color: var(--foreground);
+  border-radius: 9999px;
+}
+
+/* Crisp thin scrollbars inside dark cavities */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #09090b;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #27272a;
-  border-radius: 4px;
+  background: #3f3f46;
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #3f3f46;
+  background: #52525b;
 }

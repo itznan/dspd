@@ -10,7 +10,6 @@ import {
   Trash2,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import {
   Select,
   SelectContent,
@@ -285,7 +284,7 @@ export function App() {
     void refreshSmart(config.drive)
   }, [config.drive, refreshSmart])
 
-  // Optional 2s auto-poll when on Telemetry tab or toggle enabled
+  // Optional 2s auto-poll
   useEffect(() => {
     if (!autoPoll || !config.drive) return
     const id = window.setInterval(() => {
@@ -294,7 +293,7 @@ export function App() {
     return () => window.clearInterval(id)
   }, [autoPoll, config.drive, refreshSmart])
 
-  // Debounced preflight check matching active tab mode
+  // Debounced preflight check with cancellation for out-of-order responses
   const effectiveMode: 'standard' | 'sustained' =
     tab === 'sustained' ? 'sustained' : 'standard'
 
@@ -576,61 +575,70 @@ export function App() {
   const tone = tempTone(smart?.tempC ?? null)
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
-      {/* Top wireframe bar */}
-      <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur">
-        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-3 px-4 py-2.5">
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2">
-              <div className="flex h-6 w-6 items-center justify-center rounded border border-zinc-700 bg-zinc-950 font-mono text-[10px] font-bold text-zinc-100">
-                ds
-              </div>
-              <span className="font-mono text-sm font-semibold tracking-tight text-foreground">
+    <div className="flex h-screen w-screen bg-shell-backdrop p-[var(--bento-gap)]">
+      {/* Outer light rounded bento frame matching reference */}
+      <div className="bento-frame flex h-full w-full min-h-0 min-w-0 flex-col gap-[var(--bento-gap)] overflow-hidden shadow-2xl">
+        {/* Top bar: 4-pill tab track (left) + dark header capsule & utility pills (right) */}
+        <header className="flex shrink-0 flex-wrap items-center gap-[var(--bento-gap)]">
+          <Tabs value={tab} onValueChange={setTab} className="shrink-0">
+            <TabsList ref={tabsListRef}>
+              <span ref={pillRef} className="t-tabs-pill" aria-hidden="true" />
+              <TabsTrigger value="benchmark">
+                <Gauge className="h-3.5 w-3.5" />
+                <span>Bench</span>
+              </TabsTrigger>
+              <TabsTrigger value="sustained">
+                <Flame className="h-3.5 w-3.5" />
+                <span>Sustained</span>
+              </TabsTrigger>
+              <TabsTrigger value="telemetry">
+                <Activity className="h-3.5 w-3.5" />
+                <span>Telemetry</span>
+              </TabsTrigger>
+              <TabsTrigger value="reports">
+                <FileText className="h-3.5 w-3.5" />
+                <span>Reports</span>
+                {reports.length > 0 && (
+                  <span className="ml-0.5 rounded-full bg-black/15 px-1.5 font-mono text-[9px] leading-tight tabular-nums">
+                    {reports.length}
+                  </span>
+                )}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+
+          {/* Right dark header bar with top-right utility notch */}
+          <div className="flex flex-1 min-w-[260px] items-center justify-between gap-2 rounded-full bg-cavity px-4 py-1.5 text-foreground">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="font-mono text-sm font-bold tracking-tight text-zinc-50">
                 dspd
               </span>
-              <span className="font-mono text-[10px] text-zinc-500">v0.3.2</span>
+              <span className="font-mono text-[10px] text-zinc-400">v0.3.3</span>
+              {smart && (
+                <Badge
+                  variant={
+                    tone === 'crit'
+                      ? 'destructive'
+                      : tone === 'warn'
+                        ? 'warning'
+                        : 'solid'
+                  }
+                  className="ml-1"
+                >
+                  {smart.tempC}°C
+                </Badge>
+              )}
             </div>
 
-            <div className="h-4 w-px bg-border" />
-
-            <Tabs value={tab} onValueChange={setTab}>
-              <TabsList ref={tabsListRef}>
-                <span ref={pillRef} className="t-tabs-pill" aria-hidden="true" />
-                <TabsTrigger value="benchmark">
-                  <Gauge className="h-3.5 w-3.5" />
-                  Benchmark
-                </TabsTrigger>
-                <TabsTrigger value="sustained">
-                  <Flame className="h-3.5 w-3.5" />
-                  Sustained
-                </TabsTrigger>
-                <TabsTrigger value="telemetry">
-                  <Activity className="h-3.5 w-3.5" />
-                  Telemetry
-                </TabsTrigger>
-                <TabsTrigger value="reports">
-                  <FileText className="h-3.5 w-3.5" />
-                  Reports
-                  {reports.length > 0 && (
-                    <span className="ml-0.5 rounded bg-zinc-800 px-1 font-mono text-[9px] text-zinc-300 tabular-nums">
-                      {reports.length}
-                    </span>
-                  )}
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
-          </div>
-
-          <div className="flex items-center gap-2">
             <div className="flex items-center gap-1.5">
-              <HardDrive className="h-3.5 w-3.5 text-muted-foreground" />
+              <HardDrive className="hidden h-3.5 w-3.5 text-zinc-400 sm:block" />
               <Select
                 disabled={running}
                 value={config.drive}
                 onValueChange={(val) => updateConfig({ drive: val })}
               >
-                <SelectTrigger className="h-7 w-[220px] font-mono text-[11px]">
-                  <SelectValue placeholder="Select drive" />
+                <SelectTrigger className="h-7 w-[clamp(140px,18vw,230px)] bg-cavity-raised font-mono text-[11px] focus:ring-zinc-500">
+                  <SelectValue placeholder="Drive" />
                 </SelectTrigger>
                 <SelectContent>
                   {drives.map((d) => (
@@ -644,150 +652,148 @@ export function App() {
                   ))}
                 </SelectContent>
               </Select>
-            </div>
 
-            {smart && (
-              <Badge
-                variant={
-                  tone === 'crit'
-                    ? 'destructive'
-                    : tone === 'warn'
-                      ? 'warning'
-                      : 'outline'
-                }
-                className="h-7 px-2"
+              <button
+                type="button"
+                title="Refresh drives"
+                disabled={refreshing}
+                onClick={() => {
+                  void refreshDrives(includeRemovable)
+                  void refreshSmart(config.drive)
+                }}
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-cavity-raised text-zinc-300 transition-colors hover:bg-frame hover:text-frame-ink disabled:opacity-45 cursor-pointer"
               >
-                {smart.tempC}°C
-              </Badge>
-            )}
-
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7"
-              title="Refresh drives"
-              disabled={refreshing}
-              onClick={() => {
-                void refreshDrives(includeRemovable)
-                void refreshSmart(config.drive)
-              }}
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
-              />
-            </Button>
-
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7"
-              title="Sweep orphaned test files"
-              disabled={running}
-              onClick={() => void handleSweep()}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
-
-            <Button
-              variant="ghost"
-              size="icon"
-              className="relative h-7 w-7"
-              title={
-                availableUpdate
-                  ? `Update available: v${availableUpdate.version}`
-                  : 'Check for updates'
-              }
-              disabled={checkingUpdate}
-              onClick={() => void handleCheckUpdates()}
-            >
-              <Download
-                className={`h-3.5 w-3.5 ${checkingUpdate ? 'animate-pulse' : ''}`}
-              />
-              {availableUpdate && (
-                <span
-                  aria-hidden="true"
-                  className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-400"
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
                 />
-              )}
-            </Button>
+              </button>
+
+              <button
+                type="button"
+                title="Sweep orphaned test files"
+                disabled={running}
+                onClick={() => void handleSweep()}
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-cavity-raised text-zinc-300 transition-colors hover:bg-frame hover:text-frame-ink disabled:opacity-45 cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+
+              <button
+                type="button"
+                title={
+                  availableUpdate
+                    ? `Update available: v${availableUpdate.version}`
+                    : 'Check for updates'
+                }
+                disabled={checkingUpdate}
+                onClick={() => void handleCheckUpdates()}
+                className="relative flex h-7 w-7 items-center justify-center rounded-full bg-cavity-raised text-zinc-300 transition-colors hover:bg-frame hover:text-frame-ink disabled:opacity-45 cursor-pointer"
+              >
+                <Download
+                  className={`h-3.5 w-3.5 ${checkingUpdate ? 'animate-pulse' : ''}`}
+                />
+                {availableUpdate && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-1 top-1 h-2 w-2 rounded-full bg-amber-400 ring-2 ring-cavity"
+                  />
+                )}
+              </button>
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
 
-      {/* Main workspace */}
-      <main className="mx-auto w-full max-w-[1400px] flex-1 p-4">
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabsContent value="benchmark">
-            <BenchmarkTab
-              config={config}
-              onChange={updateConfig}
-              profiles={profiles}
-              preflight={effectiveMode === 'standard' ? preflight : null}
-              running={running}
-              activeMode={activeMode}
-              state={stdState}
-              onStart={() => setWearModalMode('standard')}
-              onCancel={() => void handleCancel()}
-            />
-          </TabsContent>
+        {/* Main L-shaped bento content area */}
+        <main className="flex flex-1 min-h-0 flex-col overflow-hidden">
+          <Tabs
+            value={tab}
+            onValueChange={setTab}
+            className="flex h-full min-h-0 flex-col"
+          >
+            <TabsContent
+              value="benchmark"
+              className="flex-1 min-h-0 data-[state=inactive]:hidden"
+            >
+              <BenchmarkTab
+                config={config}
+                onChange={updateConfig}
+                profiles={profiles}
+                preflight={effectiveMode === 'standard' ? preflight : null}
+                running={running}
+                activeMode={activeMode}
+                state={stdState}
+                onStart={() => setWearModalMode('standard')}
+                onCancel={() => void handleCancel()}
+              />
+            </TabsContent>
 
-          <TabsContent value="sustained">
-            <SustainedTab
-              config={config}
-              onChange={updateConfig}
-              preflight={effectiveMode === 'sustained' ? preflight : null}
-              running={running}
-              activeMode={activeMode}
-              state={susState}
-              onStart={() => setWearModalMode('sustained')}
-              onCancel={() => void handleCancel()}
-            />
-          </TabsContent>
+            <TabsContent
+              value="sustained"
+              className="flex-1 min-h-0 data-[state=inactive]:hidden"
+            >
+              <SustainedTab
+                config={config}
+                onChange={updateConfig}
+                preflight={effectiveMode === 'sustained' ? preflight : null}
+                running={running}
+                activeMode={activeMode}
+                state={susState}
+                onStart={() => setWearModalMode('sustained')}
+                onCancel={() => void handleCancel()}
+              />
+            </TabsContent>
 
-          <TabsContent value="telemetry">
-            <TelemetryTab
-              drives={drives}
-              selectedDrive={config.drive}
-              onSelectDrive={(letter) => updateConfig({ drive: letter })}
-              includeRemovable={includeRemovable}
-              onToggleRemovable={(checked) => {
-                setIncludeRemovable(checked)
-                void refreshDrives(checked)
-              }}
-              smart={smart}
-              autoPoll={autoPoll}
-              onToggleAutoPoll={setAutoPoll}
-              tempHistory={tempByDrive[config.drive] ?? []}
-              onRefresh={() => {
-                void refreshDrives(includeRemovable)
-                void refreshSmart(config.drive)
-              }}
-              refreshing={refreshing}
-            />
-          </TabsContent>
+            <TabsContent
+              value="telemetry"
+              className="flex-1 min-h-0 data-[state=inactive]:hidden"
+            >
+              <TelemetryTab
+                drives={drives}
+                selectedDrive={config.drive}
+                onSelectDrive={(letter) => updateConfig({ drive: letter })}
+                includeRemovable={includeRemovable}
+                onToggleRemovable={(checked) => {
+                  setIncludeRemovable(checked)
+                  void refreshDrives(checked)
+                }}
+                smart={smart}
+                autoPoll={autoPoll}
+                onToggleAutoPoll={setAutoPoll}
+                tempHistory={tempByDrive[config.drive] ?? []}
+                onRefresh={() => {
+                  void refreshDrives(includeRemovable)
+                  void refreshSmart(config.drive)
+                }}
+                refreshing={refreshing}
+              />
+            </TabsContent>
 
-          <TabsContent value="reports">
-            <ReportsTab
-              reports={reports}
-              onDelete={(id) =>
-                setReports((prev) => prev.filter((r) => r.id !== id))
-              }
-              onNotify={notify}
-            />
-          </TabsContent>
-        </Tabs>
-      </main>
+            <TabsContent
+              value="reports"
+              className="flex-1 min-h-0 data-[state=inactive]:hidden"
+            >
+              <ReportsTab
+                reports={reports}
+                onDelete={(id) =>
+                  setReports((prev) => prev.filter((r) => r.id !== id))
+                }
+                onNotify={notify}
+              />
+            </TabsContent>
+          </Tabs>
+        </main>
+      </div>
 
       {/* Toast (transitions.dev 22-toast.md) */}
       <div
         role="status"
         aria-live="polite"
-        className={`t-toast fixed bottom-4 right-4 z-50 rounded-md border px-3.5 py-2 font-mono text-xs shadow-xl ${
+        className={`t-toast fixed bottom-6 right-6 z-50 rounded-full border px-4 py-2 font-mono text-xs shadow-2xl ${
           toastOpen ? 'is-open' : ''
         } ${
           toast.isError
-            ? 'border-red-500/40 bg-red-950/90 text-red-200'
-            : 'border-zinc-700 bg-popover text-zinc-200'
+            ? 'border-red-500/45 bg-red-950/95 text-red-200'
+            : 'border-zinc-700 bg-cavity text-zinc-100'
         }`}
       >
         {toast.msg}

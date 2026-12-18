@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-19
+### Changed
+- Redesigned the desktop app UI with a light-frame (`#e4e4e7`) + deep-charcoal bento cavity (`#1b1b1e`) layout, unified proportional corner radii and gutters, sliding pill tab bar, and capsule controls across all four tabs via a shared `BentoLayout` component.
+
+### Removed
+- Removed unused `PreflightBar` component after integrating preflight status lines and actions into the bento control zone.
+
 ## [0.3.2] - 2026-12-19
 ### Changed
 - Rotated the Tauri updater signing key to a 32-character password-protected keypair and updated the embedded public key.

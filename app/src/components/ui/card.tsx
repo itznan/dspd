@@ -8,7 +8,7 @@ export function Card({
   return (
     <div
       className={cn(
-        'rounded-lg border border-border bg-card text-card-foreground',
+        'rounded-[var(--cavity-radius)] bg-cavity text-card-foreground',
         className,
       )}
       {...props}
@@ -22,7 +22,10 @@ export function CardHeader({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('flex items-center justify-between gap-3 px-4 py-3 border-b border-border', className)}
+      className={cn(
+        'flex items-center justify-between gap-3 px-4 py-3',
+        className,
+      )}
       {...props}
     />
   )
@@ -34,7 +37,10 @@ export function CardTitle({
 }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
-      className={cn('text-[11px] font-medium uppercase tracking-wider text-muted-foreground', className)}
+      className={cn(
+        'text-[11px] font-medium uppercase tracking-wider text-zinc-400',
+        className,
+      )}
       {...props}
     />
   )
@@ -44,5 +50,5 @@ export function CardContent({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('p-4', className)} {...props} />
+  return <div className={cn('px-4 pb-4', className)} {...props} />
 }

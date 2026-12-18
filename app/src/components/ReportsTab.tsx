@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Check, Copy, Download, FileText, Trash2 } from 'lucide-react'
+import { Check, Copy, Download, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { BentoLayout } from '@/components/BentoLayout'
 import { formatLatencyUs, formatNumber } from '@/lib/format'
 import { api } from '@/lib/ipc'
 import type { ExportFormat, SavedReport } from '@/lib/types'
@@ -22,6 +22,7 @@ export function ReportsTab({ reports, onDelete, onNotify }: ReportsTabProps) {
 
   const active =
     reports.find((r) => r.id === selectedId) ?? reports[0] ?? null
+  const throttledCount = reports.filter((r) => r.report.thermal?.throttled).length
 
   const handleCopy = async () => {
     if (!active) return
@@ -44,298 +45,342 @@ export function ReportsTab({ reports, onDelete, onNotify }: ReportsTabProps) {
     }
   }
 
-  return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-      {/* History list */}
-      <Card className="lg:col-span-4">
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <FileText className="h-3.5 w-3.5 text-muted-foreground" />
-            <CardTitle>Saved Reports</CardTitle>
+  const tiles: [
+    { label: string; value: string; pill: string; tone?: 'normal' | 'warn' | 'crit' },
+    { label: string; value: string; pill: string; tone?: 'normal' | 'warn' | 'crit' },
+    { label: string; value: string; pill: string; tone?: 'normal' | 'warn' | 'crit' },
+  ] = [
+    {
+      label: 'Saved',
+      value: String(reports.length),
+      pill: 'REPORTS',
+    },
+    {
+      label: 'Active',
+      value: active ? `${active.report.drive.letter}:` : '—',
+      pill: active?.report.sustained ? 'SUST' : 'STD',
+      tone: active?.report.sustained ? 'warn' : 'normal',
+    },
+    {
+      label: 'Throttled',
+      value: String(throttledCount),
+      pill: throttledCount > 0 ? 'ALERT' : 'OK',
+      tone: throttledCount > 0 ? 'crit' : 'normal',
+    },
+  ]
+
+  const controls = (
+    <>
+      <div className="flex flex-1 min-h-0 flex-col gap-1.5 overflow-y-auto pr-0.5">
+        {reports.length === 0 ? (
+          <div className="rounded-[18px] bg-zinc-900/10 p-4 text-center text-xs text-zinc-700">
+            Completed runs save here automatically.
           </div>
-          <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-            {reports.length}
-          </span>
-        </CardHeader>
-        <div className="flex max-h-[560px] flex-col divide-y divide-border overflow-y-auto">
-          {reports.length === 0 ? (
-            <div className="p-6 text-center text-xs text-muted-foreground">
-              Completed benchmark and sustained write reports appear here.
-            </div>
-          ) : (
-            reports.map((entry) => {
-              const isSelected = active?.id === entry.id
-              const r = entry.report
-              return (
-                <button
-                  key={entry.id}
-                  type="button"
-                  onClick={() => setSelectedId(entry.id)}
-                  className={`flex flex-col gap-1 px-4 py-3 text-left transition-colors cursor-pointer ${
-                    isSelected ? 'bg-secondary' : 'hover:bg-accent/50'
+        ) : (
+          reports.map((entry) => {
+            const isSelected = active?.id === entry.id
+            const r = entry.report
+            return (
+              <button
+                key={entry.id}
+                type="button"
+                onClick={() => setSelectedId(entry.id)}
+                className={`flex flex-col gap-1 rounded-[18px] px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
+                  isSelected
+                    ? 'bg-cavity text-zinc-50'
+                    : 'bg-zinc-900/15 text-zinc-900 hover:bg-zinc-900/25'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate font-mono text-xs font-semibold">
+                    {r.drive.letter}: {r.drive.model}
+                  </span>
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold uppercase ${
+                      r.sustained
+                        ? 'bg-amber-400 text-zinc-950'
+                        : isSelected
+                          ? 'bg-frame text-frame-ink'
+                          : 'bg-cavity text-zinc-100'
+                    }`}
+                  >
+                    {r.sustained ? 'SUST' : 'STD'}
+                  </span>
+                </div>
+                <div
+                  className={`flex items-center justify-between font-mono text-[10px] tabular-nums ${
+                    isSelected ? 'text-zinc-400' : 'text-zinc-700'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-semibold text-foreground">
-                      {r.drive.letter}: {r.drive.model}
-                    </span>
-                    <Badge variant={r.sustained ? 'warning' : 'outline'}>
-                      {r.sustained ? 'SUST' : 'STD'}
-                    </Badge>
-                  </div>
-                  <div className="flex items-center justify-between font-mono text-[10px] text-muted-foreground tabular-nums">
-                    <span>{r.timestamp.slice(0, 19).replace('T', ' ')}</span>
-                    <span>
-                      {r.sustained
-                        ? `${r.sustained.total_gib_written.toFixed(1)} GiB`
-                        : `${r.results.length} rows`}
-                    </span>
-                  </div>
-                </button>
-              )
-            })
+                  <span>{r.timestamp.slice(0, 19).replace('T', ' ')}</span>
+                  <span>
+                    {r.sustained
+                      ? `${r.sustained.total_gib_written.toFixed(1)}G`
+                      : `${r.results.length} rows`}
+                  </span>
+                </div>
+              </button>
+            )
+          })
+        )}
+      </div>
+
+      {/* Bottom compact pill export actions */}
+      <div className="flex flex-wrap gap-1.5 pt-2">
+        <button
+          type="button"
+          disabled={!active}
+          onClick={() => void handleCopy()}
+          className="inline-flex h-8 items-center gap-1.5 rounded-full bg-cavity px-3.5 font-mono text-[10px] font-semibold text-zinc-50 hover:bg-zinc-800 disabled:opacity-40 cursor-pointer"
+        >
+          {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+          {copied ? 'Copied' : 'Copy MD'}
+        </button>
+        <button
+          type="button"
+          disabled={!active}
+          onClick={() => void handleExport('json')}
+          className="inline-flex h-8 items-center gap-1 rounded-full bg-cavity px-3 font-mono text-[10px] font-semibold text-zinc-50 hover:bg-zinc-800 disabled:opacity-40 cursor-pointer"
+        >
+          <Download className="h-3 w-3" />
+          JSON
+        </button>
+        <button
+          type="button"
+          disabled={!active}
+          onClick={() => void handleExport('csv')}
+          className="inline-flex h-8 items-center gap-1 rounded-full bg-cavity px-3 font-mono text-[10px] font-semibold text-zinc-50 hover:bg-zinc-800 disabled:opacity-40 cursor-pointer"
+        >
+          <Download className="h-3 w-3" />
+          CSV
+        </button>
+        <button
+          type="button"
+          disabled={!active}
+          onClick={() => void handleExport('markdown')}
+          className="inline-flex h-8 items-center gap-1 rounded-full bg-cavity px-3 font-mono text-[10px] font-semibold text-zinc-50 hover:bg-zinc-800 disabled:opacity-40 cursor-pointer"
+        >
+          <Download className="h-3 w-3" />
+          MD
+        </button>
+      </div>
+    </>
+  )
+
+  const canvas = (
+    <div className="flex h-full min-h-0 flex-col gap-3 p-4">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="cavity-pill px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider">
+            {active
+              ? `${active.report.drive.letter}: ${active.report.drive.model}`
+              : 'Report Detail'}
+          </span>
+          {active?.report.thermal?.throttled && (
+            <Badge variant="destructive">THROTTLED</Badge>
           )}
         </div>
-      </Card>
-
-      {/* Report detail */}
-      <Card className="lg:col-span-8">
-        <CardHeader className="flex-wrap">
-          <div className="flex items-center gap-2">
-            <CardTitle>
-              {active
-                ? `${active.report.drive.letter}: ${active.report.drive.model}`
-                : 'Report Detail'}
-            </CardTitle>
-            {active?.report.thermal?.throttled && (
-              <Badge variant="destructive">THROTTLED</Badge>
-            )}
-          </div>
-          {active && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <div className="mr-1 inline-flex rounded-md border border-border p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setView('table')}
-                  className={`rounded px-2 py-0.5 font-mono text-[10px] cursor-pointer ${
-                    view === 'table'
-                      ? 'bg-zinc-200 text-zinc-950'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  VIEW
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setView('markdown')}
-                  className={`rounded px-2 py-0.5 font-mono text-[10px] cursor-pointer ${
-                    view === 'markdown'
-                      ? 'bg-zinc-200 text-zinc-950'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  MD
-                </button>
-              </div>
-              <Button variant="outline" size="sm" onClick={handleCopy}>
-                {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                {copied ? 'Copied' : 'Copy MD'}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleExport('json')}
+        {active && (
+          <div className="flex items-center gap-1.5">
+            <div className="inline-flex rounded-full bg-zinc-900 p-0.5">
+              <button
+                type="button"
+                onClick={() => setView('table')}
+                className={`rounded-full px-3 py-1 font-mono text-[10px] font-semibold cursor-pointer ${
+                  view === 'table'
+                    ? 'bg-frame text-frame-ink'
+                    : 'text-zinc-400 hover:text-zinc-100'
+                }`}
               >
-                <Download className="h-3 w-3" />
-                JSON
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleExport('csv')}
+                VIEW
+              </button>
+              <button
+                type="button"
+                onClick={() => setView('markdown')}
+                className={`rounded-full px-3 py-1 font-mono text-[10px] font-semibold cursor-pointer ${
+                  view === 'markdown'
+                    ? 'bg-frame text-frame-ink'
+                    : 'text-zinc-400 hover:text-zinc-100'
+                }`}
               >
-                <Download className="h-3 w-3" />
-                CSV
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleExport('markdown')}
-              >
-                <Download className="h-3 w-3" />
                 MD
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7 text-muted-foreground hover:text-red-400"
-                title="Delete report"
-                onClick={() => {
-                  onDelete(active.id)
-                  if (selectedId === active.id) setSelectedId(null)
-                }}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
+              </button>
             </div>
-          )}
-        </CardHeader>
-        <CardContent>
-          {!active ? (
-            <div className="py-16 text-center text-xs text-muted-foreground">
-              Select a report on the left to inspect or export.
-            </div>
-          ) : view === 'markdown' ? (
-            <pre className="max-h-[500px] overflow-auto rounded-md border border-border bg-background p-4 font-mono text-[11px] leading-relaxed text-zinc-300">
-              {active.markdown}
-            </pre>
-          ) : (
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-wrap gap-x-6 gap-y-1 rounded-md border border-border bg-background px-3 py-2 font-mono text-[11px] text-muted-foreground tabular-nums">
-                <span>
-                  WHEN{' '}
-                  <span className="text-foreground">
-                    {active.report.timestamp.slice(0, 19).replace('T', ' ')}
-                  </span>
-                </span>
-                <span>
-                  SIZE{' '}
-                  <span className="text-foreground">
-                    {active.report.configuration.test_size_gib.toFixed(2)} GiB
-                  </span>
-                </span>
-                <span>
-                  BUS{' '}
-                  <span className="text-foreground">
-                    {active.report.drive.bus_type} / {active.report.drive.media_type}
-                  </span>
-                </span>
-                {active.report.thermal && (
-                  <span>
-                    TEMP{' '}
-                    <span
-                      className={
-                        active.report.thermal.throttled
-                          ? 'text-red-400'
-                          : 'text-foreground'
-                      }
-                    >
-                      {active.report.thermal.start_temp_c}° →{' '}
-                      {active.report.thermal.peak_temp_c}° →{' '}
-                      {active.report.thermal.end_temp_c}°C
-                    </span>
-                  </span>
-                )}
-              </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 text-zinc-400 hover:text-red-400"
+              title="Delete report"
+              onClick={() => {
+                onDelete(active.id)
+                if (selectedId === active.id) setSelectedId(null)
+              }}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        )}
+      </div>
 
-              {active.report.sustained ? (
-                <div className="grid grid-cols-2 gap-3 font-mono text-xs tabular-nums md:grid-cols-3">
-                  <Kv
-                    k="Burst Speed"
-                    v={`${formatNumber(active.report.sustained.burst_speed_mb_s, 1)} MB/s`}
-                  />
-                  <Kv
-                    k="SLC Cliff"
-                    v={
-                      active.report.sustained.slc_cliff_gib != null
-                        ? `${active.report.sustained.slc_cliff_gib.toFixed(1)} GiB (-${(active.report.sustained.cliff_drop_percent ?? 0).toFixed(1)}%)`
-                        : 'Not detected'
+      <div className="flex-1 min-h-0 overflow-auto rounded-[16px] bg-zinc-900/60 p-4">
+        {!active ? (
+          <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
+            <span className="cavity-pill px-3 py-1 font-mono text-[10px] font-semibold uppercase">
+              Empty
+            </span>
+            <p className="max-w-xs text-xs text-zinc-400">
+              Select a saved report on the left to inspect metrics or export to
+              JSON, CSV, or Markdown.
+            </p>
+          </div>
+        ) : view === 'markdown' ? (
+          <pre className="whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-zinc-200">
+            {active.markdown}
+          </pre>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap gap-x-5 gap-y-1 rounded-full bg-cavity px-4 py-2 font-mono text-[11px] text-zinc-400 tabular-nums">
+              <span>
+                WHEN{' '}
+                <span className="text-zinc-100">
+                  {active.report.timestamp.slice(0, 19).replace('T', ' ')}
+                </span>
+              </span>
+              <span>
+                SIZE{' '}
+                <span className="text-zinc-100">
+                  {active.report.configuration.test_size_gib.toFixed(2)} GiB
+                </span>
+              </span>
+              <span>
+                BUS{' '}
+                <span className="text-zinc-100">
+                  {active.report.drive.bus_type} / {active.report.drive.media_type}
+                </span>
+              </span>
+              {active.report.thermal && (
+                <span>
+                  TEMP{' '}
+                  <span
+                    className={
+                      active.report.thermal.throttled
+                        ? 'text-red-400'
+                        : 'text-zinc-100'
                     }
-                    warn={active.report.sustained.slc_cliff_gib != null}
-                  />
-                  <Kv
-                    k="Sustained Speed"
-                    v={
-                      active.report.sustained.sustained_speed_mb_s != null
-                        ? `${formatNumber(active.report.sustained.sustained_speed_mb_s, 1)} MB/s`
-                        : '—'
-                    }
-                  />
-                  <Kv
-                    k="Peak / Min"
-                    v={`${formatNumber(active.report.sustained.peak_speed_mb_s, 0)} / ${formatNumber(active.report.sustained.min_speed_mb_s, 0)} MB/s`}
-                  />
-                  <Kv
-                    k="Stability (CV)"
-                    v={`${active.report.sustained.cv_percent.toFixed(1)}%`}
-                  />
-                  <Kv
-                    k="Total Written"
-                    v={`${active.report.sustained.total_gib_written.toFixed(1)} GiB in ${active.report.sustained.duration_secs}s`}
-                  />
-                </div>
-              ) : (
-                <div className="overflow-x-auto rounded-md border border-border">
-                  <table className="w-full border-collapse text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-border font-mono text-[10px] uppercase text-muted-foreground">
-                        <th className="px-3 py-2 font-medium">Profile</th>
-                        <th className="px-2 py-2 font-medium">Dir</th>
-                        <th className="px-2 py-2 text-right font-medium">MB/s</th>
-                        <th className="px-2 py-2 text-right font-medium">IOPS</th>
-                        <th className="px-2 py-2 text-right font-medium">Avg</th>
-                        <th className="px-2 py-2 text-right font-medium">p50</th>
-                        <th className="px-2 py-2 text-right font-medium">p99</th>
-                        <th className="px-3 py-2 text-right font-medium">p99.9</th>
-                      </tr>
-                    </thead>
-                    <tbody className="font-mono tabular-nums">
-                      {active.report.results.map((row, idx) => (
-                        <tr
-                          key={idx}
-                          className="border-b border-border/60 last:border-0"
-                        >
-                          <td className="px-3 py-2 text-foreground">{row.profile}</td>
-                          <td className="px-2 py-2 text-muted-foreground">
-                            {row.direction}
-                          </td>
-                          <td className="px-2 py-2 text-right font-semibold text-foreground">
-                            {formatNumber(row.mb_s, 1)}
-                          </td>
-                          <td className="px-2 py-2 text-right text-zinc-300">
-                            {formatNumber(row.iops, 0)}
-                          </td>
-                          <td className="px-2 py-2 text-right text-zinc-300">
-                            {formatLatencyUs(row.avg_lat_us)}
-                          </td>
-                          <td className="px-2 py-2 text-right text-muted-foreground">
-                            {formatLatencyUs(row.p50_lat_us)}
-                          </td>
-                          <td className="px-2 py-2 text-right text-muted-foreground">
-                            {formatLatencyUs(row.p99_lat_us)}
-                          </td>
-                          <td className="px-3 py-2 text-right text-muted-foreground">
-                            {formatLatencyUs(row.p999_lat_us)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                  >
+                    {active.report.thermal.start_temp_c}° →{' '}
+                    {active.report.thermal.peak_temp_c}° →{' '}
+                    {active.report.thermal.end_temp_c}°C
+                  </span>
+                </span>
               )}
             </div>
-          )}
-        </CardContent>
-      </Card>
+
+            {active.report.sustained ? (
+              <div className="grid grid-cols-2 gap-2.5 font-mono text-xs tabular-nums md:grid-cols-3">
+                <Kv
+                  k="Burst Speed"
+                  v={`${formatNumber(active.report.sustained.burst_speed_mb_s, 1)} MB/s`}
+                />
+                <Kv
+                  k="SLC Cliff"
+                  v={
+                    active.report.sustained.slc_cliff_gib != null
+                      ? `${active.report.sustained.slc_cliff_gib.toFixed(1)} GiB (-${(active.report.sustained.cliff_drop_percent ?? 0).toFixed(1)}%)`
+                      : 'Not detected'
+                  }
+                  warn={active.report.sustained.slc_cliff_gib != null}
+                />
+                <Kv
+                  k="Sustained"
+                  v={
+                    active.report.sustained.sustained_speed_mb_s != null
+                      ? `${formatNumber(active.report.sustained.sustained_speed_mb_s, 1)} MB/s`
+                      : '—'
+                  }
+                />
+                <Kv
+                  k="Peak / Min"
+                  v={`${formatNumber(active.report.sustained.peak_speed_mb_s, 0)} / ${formatNumber(active.report.sustained.min_speed_mb_s, 0)} MB/s`}
+                />
+                <Kv
+                  k="Stability (CV)"
+                  v={`${active.report.sustained.cv_percent.toFixed(1)}%`}
+                />
+                <Kv
+                  k="Total Written"
+                  v={`${active.report.sustained.total_gib_written.toFixed(1)} GiB / ${active.report.sustained.duration_secs}s`}
+                />
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-[14px] bg-cavity">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-cavity-line font-mono text-[10px] uppercase text-zinc-500">
+                      <th className="px-3.5 py-2.5 font-medium">Profile</th>
+                      <th className="px-2 py-2.5 font-medium">Dir</th>
+                      <th className="px-2 py-2.5 text-right font-medium">MB/s</th>
+                      <th className="px-2 py-2.5 text-right font-medium">IOPS</th>
+                      <th className="px-2 py-2.5 text-right font-medium">Avg</th>
+                      <th className="px-2 py-2.5 text-right font-medium">p50</th>
+                      <th className="px-2 py-2.5 text-right font-medium">p99</th>
+                      <th className="px-3.5 py-2.5 text-right font-medium">p99.9</th>
+                    </tr>
+                  </thead>
+                  <tbody className="font-mono tabular-nums">
+                    {active.report.results.map((row, idx) => (
+                      <tr
+                        key={idx}
+                        className="border-b border-cavity-line/40 last:border-0"
+                      >
+                        <td className="px-3.5 py-2 text-zinc-100">{row.profile}</td>
+                        <td className="px-2 py-2 text-zinc-400">{row.direction}</td>
+                        <td className="px-2 py-2 text-right font-semibold text-zinc-50">
+                          {formatNumber(row.mb_s, 1)}
+                        </td>
+                        <td className="px-2 py-2 text-right text-zinc-300">
+                          {formatNumber(row.iops, 0)}
+                        </td>
+                        <td className="px-2 py-2 text-right text-zinc-300">
+                          {formatLatencyUs(row.avg_lat_us)}
+                        </td>
+                        <td className="px-2 py-2 text-right text-zinc-400">
+                          {formatLatencyUs(row.p50_lat_us)}
+                        </td>
+                        <td className="px-2 py-2 text-right text-zinc-400">
+                          {formatLatencyUs(row.p99_lat_us)}
+                        </td>
+                        <td className="px-3.5 py-2 text-right text-zinc-400">
+                          {formatLatencyUs(row.p999_lat_us)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   )
+
+  return <BentoLayout tiles={tiles} controls={controls} canvas={canvas} />
 }
 
 function Kv({ k, v, warn }: { k: string; v: string; warn?: boolean }) {
   return (
     <div
-      className={`rounded-md border p-3 ${
-        warn
-          ? 'border-amber-500/40 bg-amber-500/5'
-          : 'border-border bg-background'
+      className={`rounded-[16px] p-3.5 ${
+        warn ? 'bg-amber-500/15 ring-1 ring-inset ring-amber-500/45' : 'bg-cavity'
       }`}
     >
-      <div className="font-sans text-[10px] uppercase tracking-wider text-muted-foreground">
+      <div className="font-sans text-[10px] uppercase tracking-wider text-zinc-400">
         {k}
       </div>
       <div
         className={`mt-1 font-semibold ${
-          warn ? 'text-amber-300' : 'text-foreground'
+          warn ? 'text-amber-300' : 'text-zinc-50'
         }`}
       >
         {v}

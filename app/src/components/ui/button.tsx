@@ -4,25 +4,26 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 cursor-pointer',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 cursor-pointer',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-zinc-200',
+        default: 'bg-primary text-primary-foreground hover:bg-white',
+        dark: 'bg-cavity text-foreground hover:bg-zinc-800',
         outline:
-          'border border-border bg-transparent text-foreground hover:bg-accent hover:border-zinc-600',
+          'border border-cavity-line bg-transparent text-foreground hover:bg-accent hover:border-zinc-500',
         secondary:
-          'bg-secondary text-secondary-foreground border border-border hover:bg-zinc-800',
+          'bg-cavity-raised text-secondary-foreground hover:bg-zinc-700',
         ghost: 'text-muted-foreground hover:bg-accent hover:text-foreground',
         warning:
-          'border border-amber-500/40 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20',
+          'border border-amber-500/45 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25',
         destructive:
-          'border border-red-500/40 bg-red-500/10 text-red-400 hover:bg-red-500/20',
+          'border border-red-500/45 bg-red-500/15 text-red-300 hover:bg-red-500/25',
       },
       size: {
-        default: 'h-8 px-3.5',
-        sm: 'h-7 px-2.5 text-[11px]',
-        lg: 'h-9 px-5 text-sm',
+        default: 'h-9 px-4',
+        sm: 'h-7 px-3 text-[11px]',
+        lg: 'h-10 px-6 text-sm',
         icon: 'h-8 w-8',
       },
     },
